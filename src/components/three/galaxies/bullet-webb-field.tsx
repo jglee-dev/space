@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { CustomBlending, OneFactor, ZeroFactor, type Texture } from 'three';
+import { AdditiveBlending, type Texture } from 'three';
 import { bulletWebbSources } from '@/constants/space';
 
 // Reference pixel, plate scale and rotation from the ESA/Webb JPEG's AVM metadata.
@@ -28,9 +28,11 @@ const vertex = /* glsl */ `
   attribute vec4 source;
   attribute float tile;
   varying vec2 atlasUv;
+  varying vec2 sourceUv;
   void main() {
     vec4 center = modelViewMatrix * vec4(source.xyz, 1.0);
     vec2 offset = position.xy * source.w;
+    sourceUv = position.xy;
     float angle = 0.28484;
     center.xy += mat2(cos(angle), sin(angle), -sin(angle), cos(angle)) * offset;
     vec2 cell = vec2(mod(tile, 32.0), 15.0 - floor(tile / 32.0));
@@ -43,10 +45,18 @@ const fragment = /* glsl */ `
   uniform sampler2D atlas;
   uniform float strength;
   varying vec2 atlasUv;
+  varying vec2 sourceUv;
   void main() {
     vec3 light = texture2D(atlas, atlasUv).rgb;
-    gl_FragColor = vec4(light * strength, 0.0);
+    // Fade crop boundaries and suppress the dark sky retained in each stamp.
+    float edge = 1.0 - smoothstep(0.40, 0.98, length(sourceUv));
+    float peak = max(light.r, max(light.g, light.b));
+    float contrast = smoothstep(0.002, 0.11, peak);
+    gl_FragColor = vec4(light, 0.0);
     #include <colorspace_fragment>
+    gl_FragColor.rgb *= edge * contrast * strength;
+    // Keep the transparent canvas premultiplied: emitted light must contribute coverage.
+    gl_FragColor.a = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b));
   }
 `;
 
@@ -57,7 +67,10 @@ const indices = new Uint16Array([0, 1, 2, 0, 2, 3]);
 
 export function BulletWebbField({ texture, depths, strength }: { texture: Texture; depths: readonly number[]; strength: number }) {
   const [spreadX, spreadY, spreadZ] = bulletDisplaySpread;
-  const offsets = useMemo(() => Float32Array.from(webbSources.flatMap(({ x, y, size }, index) => [x * spreadX, y * spreadY, depths[index] * spreadZ, size])), [depths, spreadX, spreadY, spreadZ]);
+  const offsets = useMemo(
+    () => Float32Array.from(webbSources.flatMap(({ x, y, size }, index) => [x * spreadX, y * spreadY, depths[index] * spreadZ, size * 0.9])),
+    [depths, spreadX, spreadY, spreadZ],
+  );
   const uniforms = useMemo(() => ({ atlas: { value: texture }, strength: { value: strength } }), [texture, strength]);
   return (
     <mesh frustumCulled={false} raycast={() => {}}>
@@ -68,18 +81,7 @@ export function BulletWebbField({ texture, depths, strength }: { texture: Textur
         <instancedBufferAttribute attach="attributes-source" args={[offsets, 4]} />
         <instancedBufferAttribute attach="attributes-tile" args={[tiles, 1]} />
       </instancedBufferGeometry>
-      <shaderMaterial
-        vertexShader={vertex}
-        fragmentShader={fragment}
-        uniforms={uniforms}
-        transparent
-        depthWrite={false}
-        blending={CustomBlending}
-        blendSrc={OneFactor}
-        blendDst={OneFactor}
-        blendSrcAlpha={ZeroFactor}
-        blendDstAlpha={OneFactor}
-      />
+      <shaderMaterial vertexShader={vertex} fragmentShader={fragment} uniforms={uniforms} transparent depthWrite={false} blending={AdditiveBlending} premultipliedAlpha />
     </mesh>
   );
 }

@@ -1,9 +1,10 @@
 'use client';
 
+import { CelestialLabels } from '../explorer/celestial-labels';
 import { useLanguage } from '@/i18n/language';
 import { Line, OrbitControls, PerspectiveCamera, Stars } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useCallback, useMemo, useRef } from 'react';
+import { useContext, useCallback, useMemo, useRef } from 'react';
 import { MathUtils, Quaternion, Vector3 } from 'three';
 import { milkyWay, type StarSystem } from '@/constants/space';
 import { KM_PER_AU, KM_PER_LIGHT_YEAR } from '@/constants/space/units';
@@ -135,6 +136,7 @@ export default function NeighborhoodScene({
   onExit: (entry: ZoomHandoff) => void;
 }) {
   const { t, catalogText, number } = useLanguage();
+  const showLabels = useContext(CelestialLabels);
   const enterSolar = useCallback(() => onSelect(milkyWay.systemId), [onSelect]);
   const markers = useMemo(() => createMarkers(systems), [systems]);
   const labels = useRef<Record<string, HTMLDivElement>>({});
@@ -142,7 +144,7 @@ export default function NeighborhoodScene({
     const entries = screenMarkers.flatMap((marker) => {
       const label = labels.current[marker.id];
       const button = label?.firstElementChild;
-      return label && button instanceof HTMLButtonElement ? [{ ...marker, label, halfWidth: button.offsetWidth / 2, halfHeight: button.offsetHeight / 2 }] : [];
+      return label && button instanceof HTMLElement ? [{ ...marker, label, halfWidth: button.offsetWidth / 2, halfHeight: button.offsetHeight / 2 }] : [];
     });
     const occupied: { x: number; y: number; halfWidth: number; halfHeight: number }[] = [];
     for (const { x, y, visible, label, halfWidth, halfHeight } of entries) {
@@ -174,21 +176,27 @@ export default function NeighborhoodScene({
         </Canvas>
       </CanvasBoundary>
       <div className={styles.nearbyLabels}>
-        {markers.map(({ system, distanceLightYears }) => (
-          <div
-            key={system.id}
-            ref={(label) => {
-              if (label) labels.current[system.id] = label;
-              else delete labels.current[system.id];
-            }}
-            className={styles.nearbyAnchor}
-          >
-            <button className={styles.nearbyMarker} type="button" onClick={() => onSelect(system.id)}>
-              <strong>{catalogText(system.name)}</strong>
-              <span>{distanceLightYears === 0 ? t('navigation.distanceReference') : t('units.lightYears', [number(distanceLightYears, 2)])}</span>
-            </button>
-          </div>
-        ))}
+        {markers
+          .filter(({ distanceLightYears }) => showLabels || distanceLightYears > 0)
+          .map(({ system, distanceLightYears }) => (
+            <div
+              key={system.id}
+              ref={(label) => {
+                if (label) labels.current[system.id] = label;
+                else delete labels.current[system.id];
+              }}
+              className={styles.nearbyAnchor}
+            >
+              {showLabels ? (
+                <button className={styles.nearbyMarker} type="button" onClick={() => onSelect(system.id)}>
+                  <strong>{catalogText(system.name)}</strong>
+                  <span>{distanceLightYears === 0 ? t('navigation.distanceReference') : t('units.lightYears', [number(distanceLightYears, 2)])}</span>
+                </button>
+              ) : (
+                <span className={`${styles.nearbyMarker} ${styles.nearbyDistanceOnly}`}>{t('units.lightYears', [number(distanceLightYears, 2)])}</span>
+              )}
+            </div>
+          ))}
       </div>
     </>
   );

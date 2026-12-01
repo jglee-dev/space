@@ -1,152 +1,158 @@
-import { useFrame, useThree } from '@react-three/fiber';
+import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef, type RefObject } from 'react';
-import { AdditiveBlending, Color, type ShaderMaterial, type Vector3 } from 'three';
-import { PREVIEW_HIDDEN_PX, PREVIEW_OPAQUE_PX } from './map-detail';
+import { AdditiveBlending, BackSide, Color, Vector3, type Mesh, type ShaderMaterial } from 'three';
+import { useMapTarget, type MapTarget } from './map-selection';
+import { previewOpacity, projectedPreviewDiameter } from './map-detail';
 
-// The map's nominal preview sizes were chosen for a 900 px viewport at 45°.
 const referenceFocalLength = 450 / Math.tan(Math.PI / 8);
 
 const styles = {
-  spiral: { form: 0, size: 46 },
-  elliptical: { form: 1, size: 36 },
-  cluster: { form: 2, size: 53 },
-  quasar: { form: 3, size: 30 },
-  jet: { form: 4, size: 51 },
-  irregular: { form: 5, size: 42 },
-  ring: { form: 6, size: 49 },
+  galaxy: { form: 0, diameter: 43 },
+  merger: { form: 1, diameter: 48 },
+  cluster: { form: 2, diameter: 57 },
+  quasar: { form: 3, diameter: 35 },
+  jet: { form: 4, diameter: 53 },
+  group: { form: 5, diameter: 53 },
+  ring: { form: 6, diameter: 53 },
 } as const;
 
-export type CosmicMapMarker = {
-  position: Vector3;
-  color: string;
-  style: keyof typeof styles;
-};
+export type CosmicPreviewStyle = keyof typeof styles;
 
 const vertex = /* glsl */ `
-  uniform float pixelRatio;
-  uniform float viewportHeight;
-  attribute vec3 tint;
-  attribute vec3 appearance;
-  varying vec3 objectColor;
-  varying vec2 objectStyle;
-  varying float visibility;
-
+  varying vec3 boxPoint;
+  varying vec3 eye;
   void main() {
-    vec4 view = modelViewMatrix * vec4(position, 1.0);
-    objectColor = tint;
-    objectStyle = appearance.xz;
-    float diameter = appearance.y * projectionMatrix[1][1] * viewportHeight / (2.0 * max(-view.z, 0.001));
-    visibility = smoothstep(float(${PREVIEW_HIDDEN_PX}), float(${PREVIEW_OPAQUE_PX}), diameter);
-    gl_PointSize = min(63.0, diameter * pixelRatio);
-    gl_Position = projectionMatrix * view;
+    boxPoint = position;
+    eye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
 
 const fragment = /* glsl */ `
-  uniform float accretionPhase;
-  varying vec3 objectColor;
-  varying vec2 objectStyle;
-  varying float visibility;
-
-  float hash(vec2 seed) {
-    vec3 p = fract(vec3(seed.xyx) * 0.1031);
-    p += dot(p, p.yzx + 33.33);
-    return fract((p.x + p.y) * p.z);
-  }
+  uniform vec3 tint;
+  uniform int form;
+  uniform float visibility;
+  uniform float phase;
+  uniform int sampleCount;
+  varying vec3 boxPoint;
+  varying vec3 eye;
 
   float gaussian(float value) {
     return exp(-value * value);
   }
 
-  void main() {
-    vec2 uv = gl_PointCoord * 2.0 - 1.0;
-    float c = cos(objectStyle.y);
-    float s = sin(objectStyle.y);
-    vec2 p = mat2(c, s, -s, c) * uv;
-    float radius = length(p);
-    float fade = 1.0 - smoothstep(0.66, 1.0, radius);
-    if (fade <= 0.0 || visibility <= 0.0) discard;
+  float ellipsoid(vec3 p, vec3 center, vec3 axes) {
+    vec3 q = (p - center) / axes;
+    return exp(-dot(q, q));
+  }
 
-    float form = objectStyle.x;
+  vec2 density(vec3 p) {
+    float r = length(p.xz);
+    float thickness = gaussian(p.y / 0.12);
     float body = 0.0;
     float core = 0.0;
-    if (form < 1.5) {
-      vec2 disk = p * vec2(1.05, form < 0.5 ? 1.6 : 1.33);
-      float r = length(disk);
-      core = gaussian(r / 0.20) * 0.94;
-      body = gaussian(r / 0.57) * 0.30;
-      if (form < 0.5) {
-        float angle = atan(disk.y, disk.x + 0.00001);
-        float arms = 0.5 + 0.5 * cos(2.0 * angle - 6.05 * log(max(0.13, r)));
-        body += pow(arms, 3.8) * gaussian(r / 0.78) * smoothstep(0.09, 0.37, r) * 0.67;
+    if (form == 0) {
+      core = ellipsoid(p, vec3(0.06, 0.0, -0.08), vec3(0.22, 0.15, 0.23));
+      body = ellipsoid(p, vec3(-0.12, 0.0, 0.08), vec3(0.48, 0.19, 0.40))
+        + 0.65 * ellipsoid(p, vec3(0.32, 0.08, -0.19), vec3(0.29, 0.12, 0.23));
+    } else if (form == 1) {
+      core = ellipsoid(p, vec3(-0.25, -0.12, -0.16), vec3(0.19, 0.12, 0.18))
+        + ellipsoid(p, vec3(0.26, 0.12, 0.19), vec3(0.16, 0.12, 0.18));
+      body = ellipsoid(p, vec3(-0.25, -0.12, -0.16), vec3(0.45, 0.17, 0.33))
+        + 0.9 * ellipsoid(p, vec3(0.26, 0.12, 0.19), vec3(0.40, 0.23, 0.22));
+    } else if (form == 2 || form == 5) {
+      core = ellipsoid(p, vec3(0.0), vec3(0.16, 0.12, 0.10))
+        + ellipsoid(p, vec3(-0.39, -0.18, -0.25), vec3(0.17, 0.07, 0.09))
+        + ellipsoid(p, vec3(0.32, 0.23, 0.17), vec3(0.12, 0.16, 0.08))
+        + ellipsoid(p, vec3(0.38, -0.24, -0.34), vec3(0.12, 0.08, 0.17))
+        + ellipsoid(p, vec3(-0.23, 0.28, 0.29), vec3(0.15, 0.09, 0.12));
+      if (form == 2) {
+        core += ellipsoid(p, vec3(-0.53, 0.10, 0.34), vec3(0.14, 0.09, 0.10))
+          + ellipsoid(p, vec3(0.10, -0.37, 0.33), vec3(0.13, 0.08, 0.09));
       }
-    } else if (form < 2.5) {
-      vec2 cell = p * 5.7;
-      float first = hash(floor(cell));
-      float second = hash(floor(cell) + 3.2);
-      vec2 nucleus = fract(cell) - (0.23 + 0.54 * vec2(first, second));
-      float galaxy = gaussian(length(nucleus * vec2(0.88, 1.40)) / (0.09 + 0.15 * first));
-      core = galaxy * (0.26 + second * 0.67) * gaussian(radius / 0.66);
-      body = gaussian(length(p * vec2(0.98, 1.18)) / 0.52) * 0.29;
-    } else if (form < 4.5) {
-      float r = length(p * vec2(1.0, 1.7));
-      float azimuth = atan(p.y * 1.7, p.x + 0.00001);
-      float stream = 0.58 + 0.42 * cos(3.0 * azimuth - accretionPhase + r * 14.0);
-      core = gaussian((r - 0.195) / 0.105) * (0.55 + 0.45 * stream);
-      body = gaussian(r / 0.46) * smoothstep(0.10, 0.23, r) * 0.39;
-      if (form > 3.5) {
-        float spread = 0.055 + 0.053 * abs(p.y);
-        float pulse = 0.55 + 0.45 * cos(p.y * 21.0 - accretionPhase);
-        body += gaussian((p.x - 0.07 * p.y * abs(p.y)) / spread) * gaussian(p.y / 0.72)
-          * smoothstep(0.0, 0.25, p.y) * (0.58 + 0.28 * pulse);
+      body = (form == 2 ? 0.65 : 0.28) * ellipsoid(p, vec3(0.0), vec3(0.57, 0.48, 0.52));
+    } else if (form == 3 || form == 4) {
+      float angle = atan(p.z, p.x + 0.00001);
+      float streams = 0.82 + 0.18 * cos(3.0 * angle - phase + r * 16.0);
+      core = 1.8 * gaussian((r - 0.22) / 0.09) * gaussian(p.y / 0.08) * streams;
+      body = gaussian((r - 0.32) / 0.23) * thickness * smoothstep(0.09, 0.20, r);
+      if (form == 4) {
+        float beam = gaussian(r / (0.045 + 0.08 * max(p.y, 0.0)));
+        body += 1.25 * beam * smoothstep(0.08, 0.23, p.y) * gaussian(p.y / 0.61) * (0.76 + 0.24 * cos(p.y * 15.0 - phase));
       }
-    } else if (form < 5.5) {
-      core = gaussian(length(p - vec2(0.09, 0.06)) / 0.22) * 0.67;
-      body = gaussian(length((p + vec2(0.25, 0.12)) * vec2(1.18, 1.6)) / 0.53) * 0.43;
-      body += gaussian(length(p - vec2(0.32, -0.14)) / 0.29) * 0.55;
     } else {
-      float disk = length(p * vec2(1.0, 1.34));
-      core = gaussian(disk / 0.16) * 0.81;
-      body = 0.86 * gaussian((disk - 0.62) / 0.095) + 0.42 * gaussian((disk - 0.25) / 0.067);
+      core = ellipsoid(p, vec3(0.0), vec3(0.13, 0.13, 0.13));
+      body = (1.25 * gaussian((r - 0.62) / 0.11) + 0.43 * gaussian((r - 0.29) / 0.08)) * thickness;
     }
+    return vec2(body, core) * (1.0 - smoothstep(0.7, 1.02, length(p)));
+  }
 
-    vec3 color = mix(objectColor, vec3(1.0, 0.91, 0.83), core * 0.76);
-    gl_FragColor = vec4(color, min(1.0, body + core) * fade * visibility);
+  void main() {
+    vec3 ray = normalize(boxPoint - eye);
+    vec3 invRay = 1.0 / (ray + vec3(0.000001));
+    vec3 a = (-1.0 - eye) * invRay;
+    vec3 b = (1.0 - eye) * invRay;
+    vec3 entry = min(a, b);
+    vec3 exit = max(a, b);
+    float start = max(0.0, max(entry.x, max(entry.y, entry.z)));
+    float end = min(exit.x, min(exit.y, exit.z));
+    if (end <= start || visibility <= 0.0) discard;
+    float stepSize = (end - start) / float(sampleCount);
+    vec2 emission = vec2(0.0);
+    for (int i = 0; i < 28; ++i) {
+      if (i >= sampleCount) break;
+      emission += density(eye + ray * (start + (float(i) + 0.5) * stepSize)) * stepSize;
+    }
+    float total = emission.x + emission.y * 1.8;
+    if (total < 0.008) discard;
+    vec3 color = mix(tint, vec3(1.0, 0.90, 0.79), clamp(emission.y * 1.8 / total, 0.0, 1.0));
+    gl_FragColor = vec4(color, (1.0 - exp(-total * 2.4)) * visibility);
     #include <colorspace_fragment>
   }
 `;
 
-export function CosmicMapMarkers({ markers, referenceDepth, accretionTime }: { markers: readonly CosmicMapMarker[]; referenceDepth: number; accretionTime?: RefObject<number> }) {
-  const dpr = useThree((state) => state.viewport.dpr);
-  const height = useThree((state) => state.size.height);
-  const data = useMemo(() => {
-    const positions = new Float32Array(markers.length * 3);
-    const colors = new Float32Array(markers.length * 3);
-    const appearances = new Float32Array(markers.length * 3);
-    const tint = new Color();
-    markers.forEach((marker, index) => {
-      const offset = index * 3;
-      marker.position.toArray(positions, offset);
-      tint.set(marker.color).toArray(colors, offset);
-      const { form, size } = styles[marker.style];
-      appearances.set([form, (size * referenceDepth) / referenceFocalLength, ((index * 0.618) % 1) * Math.PI - 0.6], offset);
-    });
-    return { positions, colors, appearances };
-  }, [markers, referenceDepth]);
+export function CosmicLandmarkPreview({
+  position,
+  color,
+  style,
+  index,
+  referenceDepth,
+  time,
+  target,
+}: {
+  position: Vector3;
+  color: string;
+  style: CosmicPreviewStyle;
+  index: number;
+  referenceDepth: number;
+  time?: RefObject<number>;
+  target: MapTarget;
+}) {
+  const mesh = useRef<Mesh>(null);
+  const { bindings, highlighted } = useMapTarget(mesh, target);
   const material = useRef<ShaderMaterial>(null);
-  const uniforms = useMemo(() => ({ pixelRatio: { value: dpr }, viewportHeight: { value: height }, accretionPhase: { value: 0 } }), [dpr, height]);
-  useFrame(() => {
-    if (accretionTime && material.current) material.current.uniforms.accretionPhase.value = (accretionTime.current * 2.1) % (2 * Math.PI);
+  const cameraPosition = useMemo(() => new Vector3(), []);
+  const { form, diameter } = styles[style];
+  const worldRadius = (diameter * referenceDepth) / (2 * referenceFocalLength);
+  const uniforms = useMemo(() => ({ tint: { value: new Color(color) }, form: { value: form }, visibility: { value: 0 }, phase: { value: 0 }, sampleCount: { value: 28 } }), [color, form]);
+
+  useFrame(({ camera, size }) => {
+    if (!mesh.current || !material.current) return;
+    cameraPosition.copy(position).applyMatrix4(camera.matrixWorldInverse);
+    const pixels = projectedPreviewDiameter(worldRadius * 2, -cameraPosition.z, camera, size.height);
+    const visibility = previewOpacity(pixels);
+    mesh.current.visible = visibility > 0;
+    if (!visibility) return;
+    mesh.current.scale.setScalar(worldRadius * Math.min(1, 72 / pixels));
+    material.current.uniforms.sampleCount.value = pixels < 18 ? 12 : pixels < 36 ? 20 : 28;
+    material.current.uniforms.visibility.value = visibility * (highlighted ? 1.55 : 1);
+    if (time && (style === 'quasar' || style === 'jet')) material.current.uniforms.phase.value = (time.current * 2.1) % (2 * Math.PI);
   });
 
   return (
-    <points frustumCulled={false} raycast={() => {}}>
-      <bufferGeometry>
-        <bufferAttribute attach="attributes-position" args={[data.positions, 3]} />
-        <bufferAttribute attach="attributes-tint" args={[data.colors, 3]} />
-        <bufferAttribute attach="attributes-appearance" args={[data.appearances, 3]} />
-      </bufferGeometry>
-      <shaderMaterial ref={material} uniforms={uniforms} vertexShader={vertex} fragmentShader={fragment} transparent depthWrite={false} blending={AdditiveBlending} />
-    </points>
+    <mesh ref={mesh} position={position} rotation={[0.34 + (index % 4) * 0.3, index * 0.71, index * 0.44]} visible={false} scale={worldRadius} {...bindings}>
+      <boxGeometry args={[2, 2, 2]} />
+      <shaderMaterial ref={material} uniforms={uniforms} vertexShader={vertex} fragmentShader={fragment} side={BackSide} transparent depthWrite={false} blending={AdditiveBlending} />
+    </mesh>
   );
 }

@@ -5,6 +5,7 @@ import { useLanguage } from '@/i18n/language';
 import { useFrame } from '@react-three/fiber';
 import { createContext, useContext, useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { CanvasTexture, SRGBColorSpace, Sprite, Vector3, type Object3D, type SpriteMaterial } from 'three';
+import { CelestialLabels } from '../../explorer/celestial-labels';
 import { labelBudget, labelsOverlap } from './map-detail';
 
 function createMarkerTexture(name: string, color: string, width: number) {
@@ -56,6 +57,7 @@ type Marker = {
   height: number;
   opacity: number;
   priority: number;
+  distanceLabel: boolean;
   labelOffset: number;
   modelRadius?: number;
   wideLabelSpacing?: RefObject<number>;
@@ -78,6 +80,7 @@ function labelWidth(label: string) {
 }
 
 export function GalacticLabelLayer({ children }: { children: ReactNode }) {
+  const showLabels = useContext(CelestialLabels);
   const registry = useRef(new Set<Marker>());
   const scratch = useRef({ position: new Vector3(), projected: new Vector3(), candidates: [] as Marker[], accepted: [] as Marker[] });
   useFrame(({ camera, size }) => {
@@ -93,6 +96,7 @@ export function GalacticLabelLayer({ children }: { children: ReactNode }) {
       const { sprite, bounds } = marker;
       sprite.visible = false;
       if (marker.guide?.current) marker.guide.current.visible = false;
+      if (!showLabels && !marker.distanceLabel) continue;
       const opacity = 1 - (marker.localOpacity?.current ?? 0);
       if (opacity <= 0.05) continue;
 
@@ -119,7 +123,7 @@ export function GalacticLabelLayer({ children }: { children: ReactNode }) {
       candidates.push(marker);
     }
 
-    candidates.sort((a, b) => b.priority - a.priority || Number(b.hovered) - Number(a.hovered));
+    candidates.sort((a, b) => Number(b.distanceLabel) - Number(a.distanceLabel) || b.priority - a.priority || Number(b.hovered) - Number(a.hovered));
     const budget = labelBudget(width, height);
     for (const marker of candidates) {
       if (accepted.length >= budget) break;
@@ -187,6 +191,7 @@ export function GalacticMarker({
       height: distanceLabel ? 12 : 30,
       opacity: distanceLabel ? 0.56 : 1,
       priority,
+      distanceLabel,
       localOpacity,
       guide,
       labelOffset,

@@ -1,8 +1,10 @@
+import { useMapTarget, type MapTarget } from '../maps/map-selection';
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import { AdditiveBlending, BackSide, Color, Vector2, Vector3, type Mesh, type ShaderMaterial, type Texture } from 'three';
 import type { Galaxy } from '@/constants/space';
-import { previewVisibility } from '../maps/map-detail';
+import { galaxyDisplayGain } from '../../utils/galaxy-brightness';
+import { previewOpacity, projectedPreviewDiameter } from '../maps/map-detail';
 import { galaxyStructure } from './galaxy-structure';
 
 const vertex = /* glsl */ `
@@ -29,6 +31,7 @@ const fragment = /* glsl */ `
   uniform int shape;
   uniform bool barred;
   uniform float visibility;
+  uniform bool simplified;
 
   void main() {
     vec3 ray = normalize(boxPoint - eye);
@@ -49,6 +52,15 @@ const fragment = /* glsl */ `
     vec3 corePoint = (eye + ray * coreT) * stretch;
     float coreDistance = length(corePoint);
     float core = exp(-coreDistance * coreDistance * (shape == 2 ? 3.4 : 24.0)) * (1.0 - smoothstep(0.55, 0.98, coreDistance));
+
+    if (simplified) {
+      vec3 haloPoint = eye + ray * clamp(-dot(eye, ray), start, end);
+      vec3 haloAxes = vec3(1.4, 3.4, 1.6);
+      float halo = shape == 2 ? 0.0 : 0.22 * exp(-dot(haloPoint * haloAxes, haloPoint * haloAxes) * 3.0);
+      gl_FragColor = vec4(mix(tint, vec3(1.0, 0.77, 0.49), 0.45), (halo + core * 0.48) * visibility);
+      #include <colorspace_fragment>
+      return;
+    }
 
     float mid = (start + end) * 0.5;
     float plane = abs(ray.y) > 0.005 ? -eye.y / ray.y : mid;
@@ -85,28 +97,19 @@ const fragment = /* glsl */ `
   }
 `;
 
-export function GalaxyPreview({
-  galaxy,
-  texture,
-  radius = galaxy.modelRadiusKpc,
-  opacity = 1,
-  onSelect,
-}: {
-  galaxy: Galaxy;
-  texture?: Texture;
-  radius?: number;
-  opacity?: number;
-  onSelect?: () => void;
-}) {
+export function GalaxyPreview({ galaxy, texture, radius = galaxy.modelRadiusKpc, opacity = 1, target }: { galaxy: Galaxy; texture?: Texture; radius?: number; opacity?: number; target?: MapTarget }) {
   const { diskObservation, morphology } = galaxy;
+  const gain = galaxyDisplayGain(galaxy.id);
   const mesh = useRef<Mesh>(null);
+  const selectable = target !== undefined;
+  const { bindings, highlighted } = useMapTarget(mesh, target);
   const material = useRef<ShaderMaterial>(null);
   const position = useMemo(() => new Vector3(), []);
   const uniforms = useMemo(() => {
     const rotation = diskObservation?.rotation ?? 0;
     // 가까이서 그리는 모형과 같은 형태·막대(galaxy.structure 덮어쓰기 포함)를 쓴다.
     const model = galaxyStructure(galaxy);
-    const shape = model.shape === 'elliptical' || (onSelect && !morphology) ? 2 : model.shape === 'irregular' ? 1 : 0;
+    const shape = model.shape === 'elliptical' || (selectable && !morphology) ? 2 : model.shape === 'irregular' ? 1 : 0;
     return {
       diskMap: { value: texture ?? null },
       mapped: { value: texture !== undefined },
@@ -118,31 +121,22 @@ export function GalaxyPreview({
       shape: { value: shape },
       barred: { value: model.bar > 0 },
       visibility: { value: 0 },
+      simplified: { value: false },
     };
-  }, [diskObservation, galaxy, morphology, onSelect, texture]);
+  }, [diskObservation, galaxy, morphology, selectable, texture]);
 
   useFrame(({ camera, size }) => {
     if (!mesh.current || !material.current) return;
     mesh.current.getWorldPosition(position).applyMatrix4(camera.matrixWorldInverse);
-    const visibility = previewVisibility(radius * 2, -position.z, camera, size.height) * opacity;
+    const diameter = projectedPreviewDiameter(radius * 2, -position.z, camera, size.height);
+    const visibility = previewOpacity(diameter) * opacity * gain;
+    material.current.uniforms.simplified.value = !texture && diameter < 14;
     mesh.current.visible = visibility > 0;
-    material.current.uniforms.visibility.value = visibility;
+    material.current.uniforms.visibility.value = visibility * (highlighted ? 1.55 : 1);
   });
 
   return (
-    <mesh
-      ref={mesh}
-      scale={radius}
-      {...(onSelect
-        ? {
-            onClick: (event: import('@react-three/fiber').ThreeEvent<MouseEvent>) => {
-              if (!mesh.current?.visible || event.delta > 4) return;
-              event.stopPropagation();
-              onSelect();
-            },
-          }
-        : { raycast: () => {} })}
-    >
+    <mesh ref={mesh} scale={radius} {...(selectable ? bindings : { raycast: () => {} })}>
       <boxGeometry args={[2, 1.68, 2]} />
       <shaderMaterial ref={material} uniforms={uniforms} vertexShader={vertex} fragmentShader={fragment} side={BackSide} transparent depthWrite={false} blending={AdditiveBlending} />
     </mesh>

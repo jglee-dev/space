@@ -1,15 +1,17 @@
 'use client';
 
+import { CelestialLabels } from '../explorer/celestial-labels';
 import { useLanguage } from '@/i18n/language';
 import { OrbitControls, Stars } from '@react-three/drei';
 import { Canvas, extend, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { Suspense, useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import { useContext, Suspense, useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { Color, DoubleSide, Line, Points, Quaternion, Vector3, MathUtils, Mesh, type Camera, type Group, type LineLoop, type PointsMaterial, type ShaderMaterial } from 'three';
 import { KM_PER_AU, KM_PER_LIGHT_DAY } from '@/constants/space/units';
 import { kmPerPixel, type ReportDistanceScale } from '../utils/distance-scale';
 import type { Body, StarSystem } from '@/constants/space';
 import { createMotions, isSatellite, rotationPhase, setOrbitalPositionAu, setWorldPosition, stellarTextureShear, writeOrbitVertices, UNITS_PER_AU } from '../utils/orbit';
 import { OortCloudModel } from '../three/planetary-systems/oort-cloud';
+import { ProtoplanetaryDisk } from '../three/planetary-systems/protoplanetary-disk';
 import { KuiperBelt } from '../three/planetary-systems/kuiper-belt';
 import styles from '../explore.module.scss';
 import { IcePlumes } from '../three/planetary-systems/ice-plumes';
@@ -585,6 +587,7 @@ function Scene({
         <meshBasicMaterial color="#ffe9a8" transparent opacity={0.1} depthWrite={false} side={DoubleSide} />
       </mesh>
       {system.oortCloud && <OortCloudModel cloud={system.oortCloud} opacity={cloudOpacity} />}
+      {system.protoplanetaryDisk && <ProtoplanetaryDisk disk={system.protoplanetaryDisk} />}
       {system.outerRegion && <KuiperBelt beltAu={system.outerRegion.beltAu} opacity={beltOpacity} />}
       <ambientLight intensity={0.65} />
       {system.bodies.map((body) => (
@@ -746,6 +749,7 @@ function Scene({
 
 export default function SystemScene(props: SceneProps) {
   const { t, catalogText } = useLanguage();
+  const showLabels = useContext(CelestialLabels);
   const labels = useRef<Record<string, HTMLButtonElement | null>>({});
   const [showHiddenSurface, setShowHiddenSurface] = useState(false);
   const farOverview = useMemo(() => distantDistance(props.system), [props.system]);
@@ -768,7 +772,7 @@ export default function SystemScene(props: SceneProps) {
           <KeyboardOrbitControls />
           <Scene {...props} farOverview={farOverview} showHiddenSurface={showHiddenSurface} labels={labels} />
         </Canvas>
-        {props.system.home && props.target && (
+        {showLabels && props.system.home && props.target && (
           <div className={styles.solarBodyLabels}>
             {props.system.bodies.map((body) => (
               <button

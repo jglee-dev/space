@@ -86,7 +86,7 @@ const makeUniforms = (color: string, strength: number, structure: number) => ({
 });
 const gasUniforms = makeUniforms('#e54976', 0.34, 0.2);
 const massUniforms = makeUniforms('#518efe', 0.3, 0.08);
-const stellarUniforms = makeUniforms('#e6b77f', 0.065, 0.14);
+const stellarUniforms = makeUniforms('#e6b77f', 0.032, 0.14);
 
 export function BulletCluster({ layer }: { layer: ClusterLayer }) {
   const [selected, setSelected] = useState<string>();
@@ -95,7 +95,7 @@ export function BulletCluster({ layer }: { layer: ClusterLayer }) {
   const uniforms = layer === 'gas' ? gasUniforms : layer === 'mass' ? massUniforms : stellarUniforms;
   return (
     <GalacticLabelLayer>
-      {texture && <BulletWebbField texture={texture} depths={depths} strength={layer === 'galaxies' ? 1 : 0.68} />}
+      {texture && <BulletWebbField texture={texture} depths={depths} strength={layer === 'galaxies' ? 0.86 : 0.56} />}
       <group scale={bulletDisplaySpread}>
         {clouds.map((cloud, index) => (
           <mesh key={index} position={cloud.position} scale={cloud.scale} rotation-z={-0.28} raycast={() => {}}>
@@ -107,7 +107,11 @@ export function BulletCluster({ layer }: { layer: ClusterLayer }) {
       {members.map(({ galaxy, displayPosition, redshift, angle, nearest }) => (
         <group key={galaxy.id} position={displayPosition}>
           <group rotation-z={angle} scale={[0.72, 1, 0.82]}>
-            <GalaxyPreview galaxy={galaxy} opacity={selected === galaxy.id ? 1 : texture && nearest >= 0 ? 0.14 : layer === 'galaxies' ? 0.94 : 0.55} onSelect={() => setSelected(galaxy.id)} />
+            <GalaxyPreview
+              galaxy={galaxy}
+              opacity={selected === galaxy.id ? 1 : texture && nearest >= 0 ? 0.14 : layer === 'galaxies' ? 0.94 : 0.55}
+              target={{ key: galaxy.id, name: galaxy.name, select: () => setSelected(galaxy.id) }}
+            />
           </group>
           {selected === galaxy.id && <GalacticMarker name={`z = ${redshift.toFixed(3)}`} labelOffset={0.6} priority={2} />}
         </group>

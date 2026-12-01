@@ -13,6 +13,7 @@ import { associationPath, distantObjectPath, featuredObjectPath, galaxyFocusPath
 import { featuredOverviewDistanceKpc, type ZoomHandoff, type ZoomScale } from '../utils/zoom';
 import { J2000_UTC_MS, MS_PER_DAY } from '../utils/orbit';
 import type { Target } from '../scenes/system-scene';
+import { CelestialLabels } from './celestial-labels';
 import { DetailsPanel } from './details-panel';
 import { ExplorerHeader } from './explorer-header';
 import { useDistanceBar, useDocumentTitle, useInfoPanel, usePlayback, useServerClockOffset } from './hooks';
@@ -28,6 +29,7 @@ export function Explorer() {
   const { t, catalogText, locale } = useLanguage();
   const pathname = withoutLocale(usePathname());
   const searchParams = useSearchParams();
+  const [showLabels, setShowLabels] = useState(true);
   const [wheelView, setWheelView] = useState<WheelView>(null);
   const [centerZoom, setCenterZoom] = useState<CenterZoom>(null);
   // useMemo 결과는 불변으로 취급돼 React 컴파일러가 아래 콜백 메모이제이션을 유지할 수 있다.
@@ -262,110 +264,112 @@ export function Explorer() {
 
   return (
     <>
-      <div className={styles.viewport} onPointerLeave={() => setHovered(null)} onPointerCancel={() => setHovered(null)} onWheelCapture={() => setHovered(null)}>
-        {cosmicView ? (
-          <UniverseScene
-            key={`${distantObject ? `object:${distantObject.id}` : `map:${pathname}:${association?.id ?? ''}:${focus ?? ''}`}:${recenter}`}
-            object={distantObject}
-            region={region}
-            association={association}
-            onSelectCluster={enterAssociation}
-            onStepIn={zoomInCosmic}
-            onStepOut={zoomOutCosmic}
-            showCounterjet={showCounterjet}
-            showSuperclusterFlows={showSuperclusterFlows}
-            clusterLayer={clusterLayer}
-            accretionPlaybackTime={accretionPlaybackTime}
-            focus={focus ?? undefined}
-            entry={spaceEntry}
-            reportDistance={reportDistance}
-            onSelectGalaxy={selectCatalogGalaxy}
-            onSelectDistantObject={selectDistantObject}
-            onExitDistantObject={exitDistantObject}
-          />
-        ) : featuredObject ? (
-          <FeaturedObjectScene
-            key={`${featuredObject.id}:${recenter}`}
-            object={featuredObject}
-            reportDistance={reportDistance}
-            simulationDaysRef={simulationDaysRef}
-            accretionPlaybackTime={accretionPlaybackTime}
-            daysPerSecond={playback.daysPerSecond}
-            paused={playback.paused}
-            onLeave={leaveFeaturedObject}
-          />
-        ) : extraView ? (
-          <LocalGroupScene
-            key={`${pathname}:${recenter}`}
-            overview={groupView}
-            centerOnGalaxy={groupView && galaxyParam === activeGalaxy.id}
-            galaxy={activeGalaxy}
-            entry={spaceEntry}
-            reportDistance={reportDistance}
-            onEnterGalaxy={enterExternalGalaxy}
-            onExitGalaxy={leaveGalaxy}
-            onExitGroup={leaveLocalGroup}
-            systemMarkers={view.systemMarkers}
-            objectMarkers={view.objectMarkers}
-            accretionPlaybackTime={accretionPlaybackTime}
-            simulationDaysRef={simulationDaysRef}
-            onSelectObject={selectFeaturedObject}
-            focusId={focus ?? undefined}
-            onSelectSystem={enterMarkedSystem}
-          />
-        ) : neighborhoodView ? (
-          <NeighborhoodScene systems={galaxySystems} onSelect={selectSystem} onExit={enterGalaxy} reportDistance={reportDistance} />
-        ) : galaxyView && view.galaxyAnchor ? (
-          <GalaxyScene
-            anchor={view.galaxyAnchor}
-            reportDistance={reportDistance}
-            system={system}
-            systems={galaxySystems}
-            onSelectSystem={openStarSystem}
-            onSelectObject={selectFeaturedObject}
-            focusedObjectId={focus ?? undefined}
-            entry={wheelView?.entry}
-            onZoomIn={enterZoomedSystem}
-            onZoomOut={enterLocalGroup}
-            groupEntry={spaceEntry}
-            target={view.focusGalacticCenter ? milkyWay.center.id : target}
-            blackHoleView={view.focusBlackHole}
-            showCenterPolarization={showCenterPolarization}
-            centerEntry={centerZoom?.entry}
-            onCenterZoom={zoomGalacticCenter}
-            simulationDaysRef={simulationDaysRef}
-            accretionPlaybackTime={accretionPlaybackTime}
-            paused={playback.paused}
-            daysPerSecond={playback.daysPerSecond}
-            demo={playback.galacticDemo}
-            onSelectCenter={selectGalacticCenter}
-            recenter={recenter}
-          />
-        ) : (
-          <SystemScene
-            key={system.id}
-            reportDistance={reportDistance}
-            system={system}
-            entry={externalGalaxy ? spaceEntry : wheelView?.entry}
-            onZoomOut={hasGalaxy ? enterGalaxy : externalGalaxy && system.galaxyMarkerKpc ? returnToExternalGalaxy : undefined}
-            target={target}
-            hoveredTarget={hovered?.id ?? null}
-            distanceTarget={distanceTarget}
-            comparisonTarget={activeComparison?.destination ?? null}
-            overview={view.overview}
-            paused={playback.paused}
-            simulationDaysRef={simulationDaysRef}
-            epochDays={epochDays}
-            lightStartDays={lightStartDays}
-            recenter={recenter}
-            onSelect={selectSystemBody}
-            onScaleChange={setScale}
-            onHoverBody={hoverBody}
-            onLeaveBody={leaveBody}
-            onHoverDistance={distanceStore.set}
-          />
-        )}
-      </div>
+      <CelestialLabels.Provider value={showLabels}>
+        <div className={styles.viewport} onPointerLeave={() => setHovered(null)} onPointerCancel={() => setHovered(null)} onWheelCapture={() => setHovered(null)}>
+          {cosmicView ? (
+            <UniverseScene
+              key={`${distantObject ? `object:${distantObject.id}` : `map:${pathname}:${association?.id ?? ''}:${focus ?? ''}`}:${recenter}`}
+              object={distantObject}
+              region={region}
+              association={association}
+              onSelectCluster={enterAssociation}
+              onStepIn={zoomInCosmic}
+              onStepOut={zoomOutCosmic}
+              showCounterjet={showCounterjet}
+              showSuperclusterFlows={showSuperclusterFlows}
+              clusterLayer={clusterLayer}
+              accretionPlaybackTime={accretionPlaybackTime}
+              focus={focus ?? undefined}
+              entry={spaceEntry}
+              reportDistance={reportDistance}
+              onSelectGalaxy={selectCatalogGalaxy}
+              onSelectDistantObject={selectDistantObject}
+              onExitDistantObject={exitDistantObject}
+            />
+          ) : featuredObject ? (
+            <FeaturedObjectScene
+              key={`${featuredObject.id}:${recenter}`}
+              object={featuredObject}
+              reportDistance={reportDistance}
+              simulationDaysRef={simulationDaysRef}
+              accretionPlaybackTime={accretionPlaybackTime}
+              daysPerSecond={playback.daysPerSecond}
+              paused={playback.paused}
+              onLeave={leaveFeaturedObject}
+            />
+          ) : extraView ? (
+            <LocalGroupScene
+              key={`${pathname}:${recenter}`}
+              overview={groupView}
+              centerOnGalaxy={groupView && galaxyParam === activeGalaxy.id}
+              galaxy={activeGalaxy}
+              entry={spaceEntry}
+              reportDistance={reportDistance}
+              onEnterGalaxy={enterExternalGalaxy}
+              onExitGalaxy={leaveGalaxy}
+              onExitGroup={leaveLocalGroup}
+              systemMarkers={view.systemMarkers}
+              objectMarkers={view.objectMarkers}
+              accretionPlaybackTime={accretionPlaybackTime}
+              simulationDaysRef={simulationDaysRef}
+              onSelectObject={selectFeaturedObject}
+              focusId={focus ?? undefined}
+              onSelectSystem={enterMarkedSystem}
+            />
+          ) : neighborhoodView ? (
+            <NeighborhoodScene systems={galaxySystems} onSelect={selectSystem} onExit={enterGalaxy} reportDistance={reportDistance} />
+          ) : galaxyView && view.galaxyAnchor ? (
+            <GalaxyScene
+              anchor={view.galaxyAnchor}
+              reportDistance={reportDistance}
+              system={system}
+              systems={galaxySystems}
+              onSelectSystem={openStarSystem}
+              onSelectObject={selectFeaturedObject}
+              focusedObjectId={focus ?? undefined}
+              entry={wheelView?.entry}
+              onZoomIn={enterZoomedSystem}
+              onZoomOut={enterLocalGroup}
+              groupEntry={spaceEntry}
+              target={view.focusGalacticCenter ? milkyWay.center.id : target}
+              blackHoleView={view.focusBlackHole}
+              showCenterPolarization={showCenterPolarization}
+              centerEntry={centerZoom?.entry}
+              onCenterZoom={zoomGalacticCenter}
+              simulationDaysRef={simulationDaysRef}
+              accretionPlaybackTime={accretionPlaybackTime}
+              paused={playback.paused}
+              daysPerSecond={playback.daysPerSecond}
+              demo={playback.galacticDemo}
+              onSelectCenter={selectGalacticCenter}
+              recenter={recenter}
+            />
+          ) : (
+            <SystemScene
+              key={system.id}
+              reportDistance={reportDistance}
+              system={system}
+              entry={externalGalaxy ? spaceEntry : wheelView?.entry}
+              onZoomOut={hasGalaxy ? enterGalaxy : externalGalaxy && system.galaxyMarkerKpc ? returnToExternalGalaxy : undefined}
+              target={target}
+              hoveredTarget={hovered?.id ?? null}
+              distanceTarget={distanceTarget}
+              comparisonTarget={activeComparison?.destination ?? null}
+              overview={view.overview}
+              paused={playback.paused}
+              simulationDaysRef={simulationDaysRef}
+              epochDays={epochDays}
+              lightStartDays={lightStartDays}
+              recenter={recenter}
+              onSelect={selectSystemBody}
+              onScaleChange={setScale}
+              onHoverBody={hoverBody}
+              onLeaveBody={leaveBody}
+              onHoverDistance={distanceStore.set}
+            />
+          )}
+        </div>
+      </CelestialLabels.Provider>
       {!activeComparison && hovered && hoveredBody && <BodyTooltip body={hoveredBody} x={hovered.x} y={hovered.y} distanceFrom={distanceOrigin && { store: distanceStore, origin: distanceOrigin }} />}
 
       <ExplorerHeader
@@ -396,6 +400,11 @@ export function Explorer() {
           view={view}
           navigateSpace={navigateSpace}
           playback={playback}
+          showLabels={showLabels}
+          onToggleLabels={() => {
+            setHovered(null);
+            setShowLabels((visible) => !visible);
+          }}
           clock={{ simulationDaysRef, startedAt: playback.startedAt, serverOffset, onJump: jumpToDate, onNow: jumpToNow }}
           light={
             !galaxyView && !neighborhoodView && !extraView && !featuredObject

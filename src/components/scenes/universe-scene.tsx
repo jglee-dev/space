@@ -6,15 +6,28 @@ import { Line, OrbitControls } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef, type ComponentRef, type RefObject } from 'react';
 import { AdditiveBlending, Box3, MathUtils, Vector3 } from 'three';
-import { observableUniverse, distantObjects, galaxies, milkyWay, type DistantObject, type DistantVolumeModel, type GalaxyAssociation, superclusters, type Supercluster } from '@/constants/space';
+import {
+  observableUniverse,
+  distantObjects,
+  galaxies,
+  galaxyAssociations,
+  localGroup,
+  milkyWay,
+  type DistantObject,
+  type DistantVolumeModel,
+  type GalaxyAssociation,
+  superclusters,
+  type Supercluster,
+} from '@/constants/space';
 import { cosmologicalDistances } from '../utils/cosmology';
 import { regionMarkers } from '../utils/cluster-markers';
 import { KM_PER_AU, KM_PER_LIGHT_YEAR, KM_PER_KPC } from '@/constants/space/units';
 import { AccretionModel } from '../three/black-holes/accretion-model';
 import { NebulaVolume } from '../three/nebulae/nebula-volume';
 import { useSurfaceMap } from '../three/shared/use-surface-map';
-import { CosmicMapMarkers, type CosmicMapMarker } from '../three/maps/cosmic-map-markers';
-import { GalaxyPreview } from '../three/galaxies/galaxy-preview';
+import { MapSelection } from '../three/maps/map-selection';
+import { RegionGalaxyModel, RegionGroupModel } from '../three/maps/region-model';
+import { CosmicLandmarkPreview, type CosmicPreviewStyle } from '../three/maps/cosmic-map-markers';
 import { CosmicBackground } from '../three/maps/cosmic-background';
 import { SurveyCluster } from '../three/galaxies/survey-cluster';
 import { BulletCluster } from '../three/galaxies/bullet-cluster';
@@ -55,6 +68,15 @@ const volumeCamera: Record<DistantVolumeModel['shape'], [number, number, number]
 const RADIUS = observableUniverse.radiusMillionLightYears;
 const VIEW = new Vector3(0.29, 0.39, 1).normalize();
 const ORIGIN = new Vector3();
+
+const landmarkStyles: Record<DistantObject['kind'], CosmicPreviewStyle> = {
+  'galaxy-cluster': 'cluster',
+  'galaxy-group': 'group',
+  'galaxy-merger': 'merger',
+  'ring-galaxy': 'ring',
+  'early-galaxy': 'galaxy',
+  quasar: 'quasar',
+};
 
 const landmarks = distantObjects.map((object) => ({
   ...object,
@@ -118,6 +140,10 @@ function UniverseMap({
   // superclusters 는 안쪽 → 바깥 순서, 우주 전체는 마지막 다음 칸.
   const previousRegion = superclusters[(region ? superclusters.indexOf(region) : superclusters.length) - 1];
   const innerName = previousRegion?.name ?? t('navigation.localGroup');
+  const innerMembers = useMemo(
+    () => (previousRegion ? [milkyWay, ...galaxyAssociations.flatMap(({ mapRegionId, members: [anchor] }) => (mapRegionId === previousRegion.id && anchor ? [anchor] : []))] : localGroup.galaxies),
+    [previousRegion],
+  );
   const entryLimit = previousRegion?.zoomInMly ?? LOCAL_GROUP_ENTRY_MILLION_LIGHT_YEARS;
   const gridRadius = association?.gridRadiusMly ?? region?.gridRadiusMly ?? RADIUS;
   const markers = useMemo(() => {
@@ -153,25 +179,6 @@ function UniverseMap({
     return { norma: anchor(ids?.norma), virgo: anchor(ids?.virgo), hydra: anchor(ids?.hydra), fornax: anchor(ids?.fornax) };
   }, [markers, region]);
   const flowRegion = !association && region?.flowModel === 'laniakea' ? region : undefined;
-  const bodies = useMemo(() => {
-    if (association?.volumeMembers) return [];
-    const result: CosmicMapMarker[] = markers.map(({ galaxyId, position, color }) => {
-      const morphology = galaxies.find((galaxy) => galaxy.id === galaxyId)?.morphology;
-      return {
-        position,
-        color,
-        style: !galaxyId ? 'cluster' : morphology?.includes('elliptical') ? 'elliptical' : morphology?.includes('irregular') ? 'irregular' : 'spiral',
-      };
-    });
-    if (!association) result.push({ position: ORIGIN, color: '#ffd195', style: 'cluster' });
-    if (!region) {
-      for (const object of landmarks) {
-        const style = object.kind === 'quasar' ? (object.visibleJet ? 'jet' : 'quasar') : object.kind === 'ring-galaxy' ? 'ring' : object.kind === 'galaxy-cluster' ? 'cluster' : 'irregular';
-        result.push({ position: object.position, color: object.color, style });
-      }
-    }
-    return result;
-  }, [association, markers, region]);
   const mapCenter = useMemo(() => (association ? new Box3().setFromPoints(markers.map(({ position }) => position)).getCenter(new Vector3()) : ORIGIN), [association, markers]);
   const focusedLandmark = !region && !association ? landmarks.find(({ id }) => id === focus) : undefined;
   const orbitTarget = focusedLandmark?.position ?? mapCenter;
@@ -215,17 +222,54 @@ function UniverseMap({
     <>
       <DistanceRings center={mapCenter} outerRadius={gridRadius} lightYearsPerUnit={KM_PER_MAP_UNIT / KM_PER_LIGHT_YEAR} showReferencePlanes={!region} />
       {flowRegion && <LaniakeaVolume span={flowRegion.spanMly} anchors={flowAnchors} showFlows={showSuperclusterFlows} />}
-      {association?.volumeMembers ? (
-        markers.map(
-          ({ galaxy, position }, index) =>
-            galaxy && (
-              <group key={galaxy.id} position={position} rotation={[galaxy.diskTilt ?? (index % 7) * 0.26, index * 0.71, index * 0.41]}>
-                <GalaxyPreview galaxy={galaxy} radius={0.12 + galaxy.modelRadiusKpc * 0.004} onSelect={() => onSelectGalaxy(galaxy.id)} />
-              </group>
-            ),
-        )
+      {region ? (
+        <>
+          {!association && <RegionGroupModel members={innerMembers} position={ORIGIN} radius={preset * 0.025} target={{ key: 'inner', name: innerName, select: () => onStepIn() }} />}
+          {markers.map(({ galaxy, galaxyId, clusterId, position }, index) => {
+            const member = galaxy ?? galaxies.find(({ id }) => id === galaxyId);
+            if (member) {
+              const radius = association?.volumeMembers ? 0.12 + member.modelRadiusKpc * 0.004 : preset * 0.019;
+              return (
+                <RegionGalaxyModel
+                  key={member.id}
+                  galaxy={member}
+                  position={position}
+                  radius={radius}
+                  index={index}
+                  target={{ key: member.id, name: member.name, select: () => onSelectGalaxy(member.id) }}
+                />
+              );
+            }
+            const group = galaxyAssociations.find(({ id }) => id === clusterId);
+            return (
+              group && (
+                <RegionGroupModel
+                  key={group.id}
+                  members={group.members}
+                  position={position}
+                  radius={preset * 0.026}
+                  target={{ key: group.id, name: group.name, select: () => onSelectCluster(group.id) }}
+                />
+              )
+            );
+          })}
+        </>
       ) : (
-        <CosmicMapMarkers markers={bodies} referenceDepth={preset} accretionTime={region ? undefined : accretionPlaybackTime} />
+        <>
+          <CosmicLandmarkPreview position={ORIGIN} color="#ffd195" style="cluster" index={0} referenceDepth={preset} target={{ key: 'inner', name: innerName, select: () => onStepIn() }} />
+          {landmarks.map((object, index) => (
+            <CosmicLandmarkPreview
+              key={object.id}
+              position={object.position}
+              color={object.color}
+              style={object.kind === 'quasar' && object.visibleJet ? 'jet' : landmarkStyles[object.kind]}
+              index={index + 1}
+              referenceDepth={preset}
+              time={accretionPlaybackTime}
+              target={{ key: object.id, name: object.name, select: () => onSelectDistantObject(object.id) }}
+            />
+          ))}
+        </>
       )}
       {!association && (
         <GalacticMarker name={flowRegion ? `${catalogText(milkyWay.name)} · ${catalogText(innerName)}` : innerName} priority={2} color="#ffd195" labelOffset={-0.92} onSelect={() => onStepIn()} />
@@ -391,7 +435,9 @@ export default function UniverseScene(props: Props) {
         ) : (
           <GalacticLabelLayer>
             {props.region && <CosmicBackground />}
-            <UniverseMap {...props} />
+            <MapSelection key={props.association?.id ?? props.region?.id ?? props.focus ?? 'universe'}>
+              <UniverseMap {...props} />
+            </MapSelection>
           </GalacticLabelLayer>
         )}
       </Canvas>

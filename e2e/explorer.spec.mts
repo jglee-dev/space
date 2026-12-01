@@ -56,6 +56,18 @@ test('거품 성운, NGC 1512, AR Scorpii, G292 및 총알 은하단을 탐색�
     await expect(details(page).getByRole('heading', { name, exact: true })).toBeVisible();
     await expect(page.locator('main canvas')).toBeVisible();
   }
+  const canvas = page.locator('main canvas');
+  const frame = await canvas.boundingBox();
+  expect(frame).not.toBeNull();
+  if (frame) {
+    const x = frame.x + frame.width * 0.3;
+    const y = frame.y + frame.height * 0.45;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + frame.width * 0.12, y + frame.height * 0.06, { steps: 10 });
+    await page.mouse.up();
+    await expect(page).toHaveURL('/ko/universe?target=bullet-cluster');
+  }
   const layers = page.getByRole('group', { name: '은하단 보기' });
   for (const name of ['고온 가스', '렌즈로 추정한 질량', '은하']) {
     const button = layers.getByRole('button', { name, exact: true });
@@ -235,7 +247,11 @@ test('라니아케아에서 노르마 은하단 마커와 분광 관측 은하�
   const ra = (243.76597 * Math.PI) / 180;
   const dec = (-60.907114 * Math.PI) / 180;
   const projected = new Vector3(Math.cos(dec) * Math.cos(ra), Math.sin(dec), -Math.cos(dec) * Math.sin(ra)).multiplyScalar(220).project(camera);
-  await page.mouse.click(canvas.x + ((projected.x + 1) * canvas.width) / 2, canvas.y + ((1 - projected.y) * canvas.height) / 2 - 0.95 * 30);
+  await expect(details(page)).toContainText('회전해 볼 수 있는 3D 모형');
+  const labels = page.getByRole('button', { name: '천체 라벨', exact: true });
+  await labels.click();
+  await expect(labels).toHaveAttribute('aria-pressed', 'false');
+  await page.mouse.click(canvas.x + ((projected.x + 1) * canvas.width) / 2, canvas.y + ((1 - projected.y) * canvas.height) / 2);
   await expect(page).toHaveURL('/ko/superclusters/laniakea?view=cluster&cluster=norma');
   await waitForRenderedMap(page);
   await details(page).getByText('분광 관측 표본 (128)', { exact: true }).click();
@@ -1122,8 +1138,7 @@ test('베누를 소행성 번호로 찾아 NASA 관측 모델을 로드한다', 
 test('태양계 이웃에서 HR 8799를 열어 Webb 이미지와 외계행성을 본다', async ({ page }) => {
   await page.goto('/ko');
   const image = page.waitForResponse((response) => response.ok() && response.url().endsWith('/hr-8799/webb-nircam.webp'));
-  await expect(page.getByRole('button', { name: /^HR 8799 / })).toBeVisible();
-  await page.getByRole('button', { name: /^HR 8799 / }).click();
+  await search(page, 'HR 8799', /^HR 8799 항성계/);
   await expect(page).toHaveURL(`${milkyWay}?system=hr-8799`);
   await image;
   await expect(details(page).getByRole('img', { name: /NIRCam/ })).toBeVisible();
@@ -1356,4 +1371,222 @@ test('빠르게 재생해도 허블에 초점을 맞추면 화면 가운데로 �
       { timeout: 15_000 },
     )
     .toBeLessThan(220);
+});
+
+for (const object of [
+  { query: 'WR140', name: 'WR 140 쌍성계', id: 'wr-140', image: '/stars/wr-140/webb.webp' },
+  { query: 'SgrB2', name: '궁수자리 B2 분자운', id: 'sagittarius-b2', image: '/sagittarius-b2/webb.webp' },
+]) {
+  test(`${object.name}를 별칭으로 찾아 관측 WebP를 로드한다`, async ({ page }) => {
+    await page.goto(milkyWay);
+    const texture = page.waitForResponse((response) => response.ok() && response.url().endsWith(object.image));
+    await search(page, object.query, new RegExp(object.name));
+    await expect(page).toHaveURL(`${milkyWay}?view=object&target=${object.id}`);
+    await texture;
+    await expect(details(page).getByRole('heading', { name: object.name, exact: true })).toBeVisible();
+    await waitForRenderedMap(page);
+  });
+}
+
+test('PDS 70과 HL Tau의 원반 장면에서 관측 WebP를 열고 PDS 70 c를 선택한다', async ({ page }) => {
+  await page.goto('/ko');
+  for (const system of [
+    { id: 'pds-70', query: 'PDS70', name: 'PDS 70', image: 'webb-alma.webp' },
+    { id: 'hl-tau', query: 'HL Tauri', name: '황소자리 HL (HL Tau)', image: 'alma.webp' },
+  ]) {
+    const image = page.waitForResponse((response) => response.ok() && response.url().endsWith(`/${system.id}/${system.image}`));
+    await search(page, system.query, system.id === 'pds-70' ? /^PDS 70 항성계/ : /^황소자리 HL \(HL Tau\) 항성계/);
+    await expect(page).toHaveURL(`${milkyWay}?system=${system.id}`);
+    await image;
+    await expect(details(page).getByRole('heading', { name: system.name, exact: true })).toBeVisible();
+    await expect(details(page).getByRole('img')).toBeVisible();
+    await waitForRenderedMap(page);
+    if (system.id === 'pds-70') {
+      const planets = details(page).getByRole('group', { name: '관측된 외계행성' });
+      await expect(planets.getByRole('button')).toHaveCount(2);
+      await planets.getByRole('button', { name: 'PDS 70 c' }).click();
+      await expect(page).toHaveURL(`${milkyWay}?system=pds-70&target=pds-70-c`);
+    } else {
+      await expect(details(page).getByRole('group', { name: '관측된 외계행성' })).toHaveCount(0);
+    }
+  }
+});
+
+test('천체 라벨 설정을 숨기고 장면 이동 후 다시 표시한다', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (...args) {
+      const data = document.documentElement.dataset;
+      data.canvasLabels = (data.canvasLabels ?? '') + args[0] + '|';
+      original.apply(this, args);
+    };
+  });
+  await page.goto('/ko');
+  const toggle = page.getByRole('button', { name: '천체 라벨', exact: true });
+  const sun = page.getByRole('button', { name: /^태양계 / });
+  await expect(sun).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(sun).toBeHidden();
+  await expect(page.getByText('4.37광년', { exact: true })).toBeVisible();
+
+  await search(page, '지구', /^지구 행성/);
+  const earth = page.getByRole('group', { name: '회전하고 확대할 수 있는 태양계 3D 모델' }).getByRole('button', { name: '지구', exact: true });
+  await waitForRenderedMap(page);
+  await expect(earth).toBeHidden();
+  await toggle.click();
+  await expect(earth).toBeVisible();
+  await toggle.click();
+
+  const recordedLabels = page.locator('html');
+  await recordedLabels.evaluate((element) => {
+    element.dataset.canvasLabels = '';
+  });
+  await search(page, '우리은하', /^우리은하 은하/);
+  await expect(page).toHaveURL(milkyWay);
+  await waitForRenderedMap(page);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(recordedLabels).toHaveAttribute('data-canvas-labels', '');
+  await toggle.click();
+  await expect(recordedLabels).toHaveAttribute('data-canvas-labels', /태양|센타우리/);
+  await toggle.click();
+  await recordedLabels.evaluate((element) => {
+    element.dataset.canvasLabels = '';
+  });
+  await search(page, '국부 은하군', /^국부은하군 /);
+  await expect(page).toHaveURL('/ko/local-group');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(recordedLabels).toHaveAttribute('data-canvas-labels', /광년/);
+  await expect(recordedLabels).not.toHaveAttribute('data-canvas-labels', /우리은하|안드로메다/);
+});
+
+test('국부 은하군의 새 위성 은하를 찾아 V 대역 관측 등급을 확인한다', async ({ page }) => {
+  await page.goto('/ko/local-group');
+  await search(page, 'Antlia II', /^Antlia II /);
+  await expect(page).toHaveURL('/ko/galaxies/antlia-ii');
+  const info = details(page);
+  await expect(info.getByRole('heading', { name: 'Antlia II', exact: true })).toBeVisible();
+  await expect(info).toContainText('V 대역 절대등급');
+  await expect(info).toContainText('-9.73');
+  await expect(info).toContainText('V 대역 겉보기 등급');
+  await expect(info).toContainText('10.74');
+  await waitForRenderedMap(page);
+});
+
+test('관측 가능한 우주 지도를 회전하고 라벨 없이 JADES-GS-z14-0 모형을 선택한다', async ({ page }) => {
+  await page.goto('/ko/universe?focus=jades-gs-z14-0');
+  await waitForRenderedMap(page);
+  const labels = page.getByRole('button', { name: '천체 라벨', exact: true });
+  await labels.click();
+  await expect(labels).toHaveAttribute('aria-pressed', 'false');
+
+  const canvas = await page.locator('main canvas').boundingBox();
+  expect(canvas).not.toBeNull();
+  if (!canvas) return;
+  const x = canvas.x + canvas.width / 2;
+  const y = canvas.y + canvas.height / 2;
+  await page.mouse.move(x - 100, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 175, y + 48, { steps: 8 });
+  await page.mouse.up();
+  await page.mouse.click(x, y);
+  await expect(page).toHaveURL('/ko/universe?target=jades-gs-z14-0');
+});
+
+for (const touch of [false, true]) {
+  test.describe(touch ? '터치 입력' : '마우스 입력', () => {
+    test.use({ hasTouch: touch });
+    test('겹친 우주 지도 모형을 클릭하면 목록에서 뒤쪽 천체를 선택할 수 있다', async ({ page }) => {
+      await page.goto('/ko/universe?focus=cartwheel-galaxy');
+      await waitForRenderedMap(page);
+      await page.getByRole('button', { name: '천체 라벨', exact: true }).click();
+      const canvas = await page.locator('main canvas').boundingBox();
+      expect(canvas).not.toBeNull();
+      if (!canvas) return;
+      const x = canvas.x + canvas.width / 2;
+      const y = canvas.y + canvas.height / 2;
+      await page.mouse.move(x - 100, y);
+      await page.mouse.down();
+      await page.mouse.move(x - 175, y + 48, { steps: 8 });
+      await page.mouse.up();
+      if (touch) await page.touchscreen.tap(x, y);
+      else await page.mouse.click(x, y);
+      const picker = page.getByRole('dialog', { name: '겹친 천체 선택' });
+      await expect(picker.getByRole('button', { name: '수레바퀴 은하', exact: true })).toBeVisible();
+      await expect(picker.getByRole('button', { name: /스테판/ })).toBeVisible();
+      await picker.getByRole('button', { name: '수레바퀴 은하', exact: true }).click();
+      await expect(page).toHaveURL('/ko/universe?target=cartwheel-galaxy');
+    });
+  });
+}
+
+test('관측 사진을 펼쳐 3C 273과 성운의 3D 모형 옆에서 비교한다', async ({ page }) => {
+  for (const [url, asset] of [
+    ['/ko/universe?target=3c-273', '/3c-273/hubble.webp'],
+    [`${milkyWay}?view=object&target=sagittarius-b2`, '/sagittarius-b2/webb.webp'],
+    [`${milkyWay}?view=object&target=crab-nebula`, '/crab-nebula/webb.webp'],
+  ]) {
+    await page.goto(url);
+    await expect(page.locator('main canvas')).toBeVisible();
+    const info = details(page);
+    await info.getByText('관측 사진과 3D 모형 비교', { exact: true }).click();
+    const image = info.getByRole('img', { name: /관측 사진$/ });
+    await expect(image).toBeVisible();
+    await expect(image).toHaveAttribute('src', new RegExp(asset));
+    await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(0);
+  }
+});
+
+test('총알 은하단을 회전해도 투명 캔버스의 은하 광원이 잘리지 않는다', async ({ page }) => {
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, options?: WebGLContextAttributes) {
+      return getContext.call(this, type, type === 'webgl2' ? { ...options, preserveDrawingBuffer: true } : options);
+    } as typeof getContext;
+  });
+  const texture = page.waitForResponse((response) => response.ok() && response.url().endsWith('/bullet-cluster/webb-sources.webp'));
+  await page.goto('/ko/universe?target=bullet-cluster');
+  await texture;
+
+  const canvas = page.locator('main canvas');
+  await expect(canvas).toBeVisible();
+  const frame = await canvas.boundingBox();
+  expect(frame).not.toBeNull();
+  if (!frame) return;
+  const x = frame.x + frame.width * 0.3;
+  const y = frame.y + frame.height * 0.45;
+  for (const [dx, dy] of [
+    [0, 0],
+    [90, 30],
+    [110, -40],
+  ]) {
+    if (dx) {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + dx, y + dy, { steps: 8 });
+      await page.mouse.up();
+    }
+    await expect
+      .poll(() =>
+        canvas.evaluate(async (node: HTMLCanvasElement) => {
+          await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+          const gl = node.getContext('webgl2');
+          if (!gl) throw new Error('Expected WebGL 2');
+          const rgba = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
+          gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+          let bright = 0;
+          let uncovered = 0;
+          for (let i = 0; i < rgba.length; i += 4) {
+            const peak = Math.max(rgba[i], rgba[i + 1], rgba[i + 2]);
+            if (peak < 40) continue;
+            bright++;
+            if (peak > rgba[i + 3] + 4) uncovered++;
+          }
+          // Ignore an empty frame while the atlas is being decoded.
+          return bright > 100 ? uncovered : Number.MAX_SAFE_INTEGER;
+        }),
+      )
+      .toBe(0);
+  }
 });

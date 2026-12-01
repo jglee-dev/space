@@ -130,7 +130,7 @@ export function SurveyCluster({ profile }: { profile: 'pandora' | 'macs-j0416' }
       {galaxies.map(({ galaxy, position, rotation, axis, opacity }) => (
         <group key={galaxy.id} position={position}>
           <group rotation-z={rotation} scale={[axis, 1, 1]}>
-            <GalaxyPreview galaxy={galaxy} opacity={selected === galaxy.id ? 1 : opacity} onSelect={() => setSelected(galaxy.id)} />
+            <GalaxyPreview galaxy={galaxy} opacity={selected === galaxy.id ? 1 : opacity} target={{ key: galaxy.id, name: galaxy.name, select: () => setSelected(galaxy.id) }} />
           </group>
           {selected === galaxy.id && <GalacticMarker name={galaxy.name} labelOffset={0.9} priority={2} />}
         </group>

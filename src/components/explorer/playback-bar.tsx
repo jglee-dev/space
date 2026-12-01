@@ -15,6 +15,8 @@ import styles from '../explore.module.scss';
 export function PlaybackBar({
   view,
   playback,
+  showLabels,
+  onToggleLabels,
   clock,
   light,
   pathname,
@@ -25,6 +27,8 @@ export function PlaybackBar({
 }: {
   view: ExplorerViewState;
   playback: Playback;
+  showLabels: boolean;
+  onToggleLabels: () => void;
   clock: { simulationDaysRef: RefObject<number>; startedAt: number; serverOffset: number; onJump: (ms: number) => void; onNow: () => void };
   light?: { system: StarSystem; epochDays: number; startDays: number | null; simulationDaysRef: RefObject<number>; onToggle: () => void };
   pathname: string;
@@ -75,6 +79,9 @@ export function PlaybackBar({
       </div>
       <SimulationClock {...clock} />
       <div className={styles.tools}>
+        <button type="button" aria-pressed={showLabels} onClick={onToggleLabels}>
+          {t('navigation.celestialLabels')}
+        </button>
         <Tour currentPath={currentPath} navigateSpace={navigateSpace} />
         {light && <LightTravel key={light.startDays ?? 'off'} {...light} />}
         {comparison && (

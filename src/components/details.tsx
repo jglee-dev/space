@@ -8,6 +8,7 @@ import {
   type FeaturedObject,
   galaxyAssociations,
   localGroup,
+  localGalaxyPhotometry,
   milkyWay,
   type Body,
   type Galaxy,
@@ -375,13 +376,15 @@ export function SystemDetails({ system, onSelect, eventClock }: { system: StarSy
       <p>{t('details.starAndExoplanetCounts', [system.bodies.filter((body) => body.kind === 'star').length, planetCount])}</p>
       {observation && (
         <>
-          <div className={styles.observedPlanets} role="group" aria-label={t('details.observedPlanets')}>
-            {planets.map((planet) => (
-              <button key={planet.id} type="button" onClick={() => onSelect(planet.id)}>
-                {catalogText(planet.name)}
-              </button>
-            ))}
-          </div>
+          {planetCount > 0 && (
+            <div className={styles.observedPlanets} role="group" aria-label={t('details.observedPlanets')}>
+              {planets.map((planet) => (
+                <button key={planet.id} type="button" onClick={() => onSelect(planet.id)}>
+                  {catalogText(planet.name)}
+                </button>
+              ))}
+            </div>
+          )}
           <figure className={styles.systemObservation}>
             <a href={observation.source.href}>
               <Image unoptimized src={observation.file} alt={catalogText(observation.alt)} width={observation.width} height={observation.height} />
@@ -405,33 +408,54 @@ export function SystemDetails({ system, onSelect, eventClock }: { system: StarSy
   );
 }
 
+function GalaxyPhotometryRows({ photometry }: { photometry: ReturnType<typeof localGalaxyPhotometry> }) {
+  const { t, number } = useLanguage();
+  if (!photometry) return null;
+  return (
+    <>
+      <DataRow label={t('details.absoluteVMagnitude')}>{number(photometry.absoluteV, 2)}</DataRow>
+      {photometry.apparentV !== undefined && <DataRow label={t('details.apparentVMagnitude')}>{number(photometry.apparentV, 2)}</DataRow>}
+    </>
+  );
+}
+
 export function LocalGroupDetails({ focus }: { focus: Galaxy }) {
   const { t, catalogText } = useLanguage();
+  const photometry = localGalaxyPhotometry(focus.id);
   return (
     <section className={styles.details} aria-labelledby="body-name">
       <h2 id="body-name">{catalogText(localGroup.name)}</h2>
       <p>{t('navigation.selectOrZoom', [catalogText(focus.name)])}</p>
-      <ModelNotes>{catalogText(localGroup.summary)}</ModelNotes>
-      <DetailSources sources={focus.distanceKpc > 0 ? [localGroup.source, ...focus.sources] : [localGroup.source]} />
+      {photometry && (
+        <dl>
+          <GalaxyPhotometryRows photometry={photometry} />
+        </dl>
+      )}
+      <ModelNotes>
+        {catalogText(localGroup.summary)} {t('details.localGalaxyBrightness')}
+      </ModelNotes>
+      <DetailSources sources={[localGroup.source, ...(focus.distanceKpc > 0 ? focus.sources : []), ...(photometry ? [photometry.source] : [])]} />
     </section>
   );
 }
 
 export function GalaxySummaryDetails({ galaxy }: { galaxy: Galaxy }) {
   const { t, catalogText, number } = useLanguage();
+  const photometry = localGalaxyPhotometry(galaxy.id);
   const distance = galaxy.distanceKpc * LIGHT_YEARS_PER_KPC;
   return (
     <section className={styles.details} aria-labelledby="body-name">
       <h2 id="body-name">{catalogText(galaxy.title ?? galaxy.name)}</h2>
-      {distance > 0 && (
+      {(distance > 0 || photometry) && (
         <dl>
-          <DataRow label={t('details.distanceFromSolarSystem')}>{t('units.approxLightYears', [number(Number(distance.toPrecision(3)), 0)])}</DataRow>
+          {distance > 0 && <DataRow label={t('details.distanceFromSolarSystem')}>{t('units.approxLightYears', [number(Number(distance.toPrecision(3)), 0)])}</DataRow>}
+          <GalaxyPhotometryRows photometry={photometry} />
         </dl>
       )}
       <p>{catalogText(galaxy.summary)}</p>
       {galaxy.diskObservation && <p>{t('details.galaxyObservationDisk')}</p>}
       <ModelNotes>{t('details.galaxyModelScale')}</ModelNotes>
-      <DetailSources sources={galaxy.sources} />
+      <DetailSources sources={photometry ? [...galaxy.sources, photometry.source] : galaxy.sources} />
     </section>
   );
 }
@@ -446,6 +470,29 @@ export function NeighborhoodDetails() {
       <ModelNotes>{catalogText(neighborhood.summary)}</ModelNotes>
       <DetailSources sources={[neighborhood.source]} />
     </section>
+  );
+}
+
+function ObservationComparison({ file, name, source }: { file: string; name: CatalogText; source?: Source }) {
+  const { t, catalogText } = useLanguage();
+  return (
+    <details className={styles.observationComparison}>
+      <summary>{t('details.compareObservation')}</summary>
+      <figure>
+        <Image src={file} alt={t('details.observationPhoto', [catalogText(name)])} width={320} height={240} unoptimized />
+        <figcaption>
+          {t('details.observationComparisonNote')}
+          {source && (
+            <>
+              {' '}
+              <a href={source.href} target="_blank" rel="noreferrer">
+                {catalogText(source.label)}
+              </a>
+            </>
+          )}
+        </figcaption>
+      </figure>
+    </details>
   );
 }
 
@@ -476,6 +523,7 @@ export function FeaturedObjectDetails({ object }: { object: FeaturedObject }) {
         )}
       </dl>
       <p>{catalogText(object.description)}</p>
+      {object.observationImage && <ObservationComparison file={object.observationImage.file} name={object.name} source={object.sources[0]} />}
       {object.observationImage && (
         <p>
           {t(
@@ -608,6 +656,8 @@ export function UniverseDetails({
         )}
       </dl>
       <p>{catalogText(object.summary)}</p>
+      {object.kind === 'quasar' && object.accretionDisk.jet?.observation && <ObservationComparison {...object.accretionDisk.jet.observation} name={object.name} />}
+      {'observationModel' in object && <ObservationComparison file={object.observationModel.file} name={object.name} />}
       {object.kind === 'quasar' && object.visibleJet && (
         <label className={styles.counterjetToggle}>
           <input type="checkbox" checked={showCounterjet} onChange={(event) => onCounterjetChange(event.currentTarget.checked)} />
@@ -679,7 +729,7 @@ export function SuperclusterDetails({
           </details>
         )}
         <ModelNotes>
-          {t('details.virgoClusterScale')} {!association.volumeMembers && t('details.cosmicMapSymbols')}
+          {t('details.virgoClusterScale')} {!association.volumeMembers && t('details.superclusterVolumeModels')}
         </ModelNotes>
         <DetailSources sources={[...association.sources, ...association.members.flatMap(({ sources }) => sources)]} />
       </section>
@@ -706,7 +756,7 @@ export function SuperclusterDetails({
           ))}
       </p>
       <ModelNotes>
-        {t(region.flowModel ? 'details.laniakeaFlowModel' : 'details.superclusterBoundaries')} {t('details.cosmicMapSymbols')}
+        {t(region.flowModel ? 'details.laniakeaFlowModel' : 'details.superclusterBoundaries')} {t('details.superclusterVolumeModels')}
       </ModelNotes>
       <DetailSources sources={region.sources} />
     </section>

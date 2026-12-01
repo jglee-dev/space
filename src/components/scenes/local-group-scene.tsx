@@ -5,7 +5,7 @@ import { useLanguage } from '@/i18n/language';
 import { OrbitControls, Stars } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef, type ComponentRef, type RefObject } from 'react';
-import { AdditiveBlending, Box3, MathUtils, NormalBlending, Quaternion, Vector3, type Group, type Points, type PointsMaterial } from 'three';
+import { AdditiveBlending, Box3, MathUtils, NormalBlending, Quaternion, Vector3, type Group, type Mesh, type Points, type PointsMaterial } from 'three';
 import { localGroup, type FeaturedObject, type Galaxy } from '@/constants/space';
 import { AU_PER_KPC, KM_PER_KPC, LIGHT_YEARS_PER_KPC } from '@/constants/space/units';
 import { CanvasBoundary } from '../three/shared/canvas-boundary';
@@ -13,6 +13,7 @@ import { KeyboardOrbitControls } from '../three/shared/keyboard-orbit';
 import { GalaxyObservationDisk } from '../three/galaxies/galaxy-observation-disk';
 import { galaxyObservationPoints } from '../three/galaxies/galaxy-observation-points';
 import { useSurfaceMap } from '../three/shared/use-surface-map';
+import { MapSelection, useMapTarget, type MapTarget } from '../three/maps/map-selection';
 import { GalaxyPreview } from '../three/galaxies/galaxy-preview';
 import { galaxyParticles } from '../three/galaxies/galaxy-structure';
 import { ProceduralGalaxy } from '../three/galaxies/procedural-galaxy';
@@ -22,6 +23,7 @@ import { LensedStarfield } from '../three/black-holes/black-hole-lensing';
 import { pointBudget, projectedDiameter, updatePointDetail } from '../three/maps/map-detail';
 import { GalacticLabelLayer, GalacticMarker } from '../three/maps/galactic-marker';
 import { DistanceRings } from '../three/maps/distance-rings';
+import { galaxyDisplayGain } from '../utils/galaxy-brightness';
 import { kmPerPixel, type ReportDistanceScale } from '../utils/distance-scale';
 import { equatorialPosition } from '../utils/nearby-positions';
 import {
@@ -76,8 +78,9 @@ function defaultRadiusFor(overview: boolean | undefined, galaxy: Galaxy, width: 
 }
 const groupExitFor = (defaultRadius: number) => Math.max(LOCAL_GROUP_EXIT_KPC, defaultRadius * 1.28);
 
-function GalaxyDisk({ galaxy, compact }: { galaxy: Galaxy; compact: boolean }) {
+function GalaxyDisk({ galaxy, compact, target }: { galaxy: Galaxy; compact: boolean; target?: MapTarget }) {
   const observation = galaxy.diskObservation;
+  const gain = compact ? galaxyDisplayGain(galaxy.id) : 1;
   const diffuse = !observation && galaxy.morphology?.includes('irregular');
   const texture = useSurfaceMap(compact ? observation?.previewFile : observation?.file);
   const points = useMemo(() => {
@@ -85,6 +88,8 @@ function GalaxyDisk({ galaxy, compact }: { galaxy: Galaxy; compact: boolean }) {
     return galaxyParticles(galaxy, compact ? 1400 : 24_000);
   }, [texture, observation, galaxy, compact]);
   const disk = useRef<Points>(null);
+  const hitbox = useRef<Mesh>(null);
+  const { bindings, highlighted } = useMapTarget(hitbox, target && !observation ? target : undefined);
   const position = useMemo(() => new Vector3(), []);
   useFrame(({ camera, size }) => {
     const pointCloud = disk.current;
@@ -95,17 +100,25 @@ function GalaxyDisk({ galaxy, compact }: { galaxy: Galaxy; compact: boolean }) {
     }
 
     const diameter = projectedDiameter(pointCloud, position, camera, size.height, galaxy.modelRadiusKpc);
-    const opacity = MathUtils.smoothstep(diameter, 12, 52) * (observation ? (texture ? 0.38 : 0.46) : 0.34);
-    (pointCloud.material as PointsMaterial).opacity = opacity;
+    const opacity = MathUtils.smoothstep(diameter, 12, 52) * (observation ? (texture ? 0.38 : 0.46) : 0.34) * gain;
+    (pointCloud.material as PointsMaterial).opacity = opacity * (highlighted ? 1.55 : 1);
     pointCloud.visible = opacity > 0.005;
     const count = pointBudget(pointCloud.geometry.attributes.position.count, diameter);
     if (pointCloud.geometry.drawRange.count !== count) pointCloud.geometry.setDrawRange(0, count);
   });
   return (
     <group rotation-x={galaxy.diskTilt ?? 0}>
-      {(!observation || (!compact && observation.blendProcedural)) && <ProceduralGalaxy galaxy={galaxy} compact={compact} opacity={texture ? 0.48 : 1} blendObservation={!!texture} />}
+      {(!observation || (!compact && observation.blendProcedural)) && (
+        <ProceduralGalaxy galaxy={galaxy} compact={compact} opacity={(texture ? 0.48 : 1) * gain * (highlighted ? 1.45 : 1)} blendObservation={!!texture} />
+      )}
       {!compact && galaxy.ramPressureTail && <RamPressureTail radius={galaxy.modelRadiusKpc} twin={!!galaxy.ramPressureTail.twin} />}
-      {observation && compact && <GalaxyPreview galaxy={galaxy} texture={texture} />}
+      {observation && compact && <GalaxyPreview galaxy={galaxy} texture={texture} target={target} />}
+      {target && !observation && (
+        <mesh ref={hitbox} {...bindings}>
+          <boxGeometry args={[2 * galaxy.modelRadiusKpc, 0.62 * galaxy.modelRadiusKpc, 2 * galaxy.modelRadiusKpc]} />
+          <meshBasicMaterial visible={false} />
+        </mesh>
+      )}
       {!compact && texture && observation && (
         <GalaxyObservationDisk texture={texture} radius={galaxy.modelRadiusKpc} center={observation.center} span={observation.span} rotation={observation.rotation} />
       )}
@@ -243,7 +256,11 @@ function Scene({
                   : staggeredOffset;
             return (
               <group key={item.id} position={positions[index]}>
-                {dwarf ? <GalaxyPreview galaxy={item} radius={Math.max(7, item.modelRadiusKpc)} onSelect={select} /> : <GalaxyDisk galaxy={item} compact />}
+                {dwarf ? (
+                  <GalaxyPreview galaxy={item} radius={Math.max(7, item.modelRadiusKpc)} target={{ key: item.id, name: item.name, select }} />
+                ) : (
+                  <GalaxyDisk galaxy={item} compact target={{ key: item.id, name: item.name, select }} />
+                )}
                 <GalacticMarker name={item.name} priority={item.id === galaxy.id ? 3 : dwarf ? 0 : 1} color={item.color} labelOffset={labelOffset} onSelect={select} />
               </group>
             );
@@ -322,7 +339,9 @@ export default function LocalGroupScene(props: Props) {
       <Canvas camera={CAMERA} dpr={[1, 1.5]} role="group" aria-label={t('canvas.namedModel', [catalogText(label)])}>
         <KeyboardOrbitControls />
         <GalacticLabelLayer>
-          <Scene {...props} />
+          <MapSelection key={props.overview ? 'local-group' : props.galaxy.id}>
+            <Scene {...props} />
+          </MapSelection>
         </GalacticLabelLayer>
       </Canvas>
     </CanvasBoundary>

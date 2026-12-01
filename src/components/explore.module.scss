@@ -540,6 +540,12 @@
   white-space: nowrap;
 }
 
+.nearbyDistanceOnly {
+  pointer-events: none;
+  color: #bacce3;
+  font-size: 0.75rem;
+}
+
 .nearbyMarker span {
   color: #bacce3;
   font-size: 0.75rem;
@@ -1046,5 +1052,62 @@
   a {
     font-size: 0.85em;
     opacity: 0.8;
+  }
+}
+
+.mapChoices {
+  position: absolute;
+  width: min(260px, calc(100% - 16px));
+  max-height: min(38vh, 280px);
+  overflow: auto;
+  pointer-events: auto;
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid #545462;
+  border-radius: 12px;
+  background: #11111b;
+  color: #f6f1eb;
+
+  button {
+    padding: 9px 12px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      background: #302838;
+    }
+  }
+}
+
+.observationComparison {
+  margin: 10px 0;
+
+  summary {
+    color: #ffd195;
+    cursor: pointer;
+  }
+
+  figure {
+    margin: 8px 0 0;
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 36vh;
+    object-fit: contain;
+    border-radius: 6px;
+  }
+
+  figcaption {
+    margin-top: 6px;
+    color: #c8c3cf;
   }
 }
