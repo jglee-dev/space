@@ -3,7 +3,17 @@ import { useMemo, useRef, type RefObject } from 'react';
 import { BackSide, MathUtils, Vector3, type Mesh, type ShaderMaterial, type Texture } from 'three';
 import { previewVisibility } from '../maps/map-detail';
 import { animatedVolumeShapes, REALTIME_DAYS_PER_SECOND } from '../../utils/orbit';
-import { apepDustDensity, bipolarJetDensity, cartwheelDensity, edgeOnDiskDensity, hourglassDensity, shockedShellDensity, southernRingDensity } from './webb-nebula-density';
+import {
+  apepDustDensity,
+  bipolarJetDensity,
+  cartwheelDensity,
+  denseMolecularCloudDensity,
+  edgeOnDiskDensity,
+  episodicDustShellDensity,
+  hourglassDensity,
+  shockedShellDensity,
+  southernRingDensity,
+} from './webb-nebula-density';
 import { catsEyeDensity, homunculusDensity, lightEchoDensity } from './hubble-nebula-density';
 import { butterflyDensity, debrisDiskDensity, velaWindDensity } from './observed-structure-density';
 import { horseheadDensity, tychoShellDensity, wolfRayetDensity } from './observed-cloud-density';
@@ -149,6 +159,8 @@ const densityByShape = {
   'shocked-shell': shockedShellDensity,
   'southern-ring': southernRingDensity,
   'dust-spiral': apepDustDensity,
+  'episodic-dust-shell': episodicDustShellDensity,
+  'dense-molecular-cloud': denseMolecularCloudDensity,
   'edge-on-disk': edgeOnDiskDensity,
   homunculus: homunculusDensity,
   'light-echo': lightEchoDensity,
@@ -224,7 +236,7 @@ function fragment(shape: NebulaVolumeShape, preview: boolean) {
     }
     if (end <= start) discard;
 
-    const int steps = ${preview ? 28 : shape === 'quintet' || shape === 'butterfly' || shape === 'light-echo' || shape === 'horsehead' || shape === 'tycho-shell' || shape === 'sn-1006-shell' || shape === 'wolf-rayet-ejecta' ? 64 : shape === 'cats-eye' ? 54 : 44};
+    const int steps = ${preview ? 28 : shape === 'quintet' || shape === 'butterfly' || shape === 'light-echo' || shape === 'horsehead' || shape === 'tycho-shell' || shape === 'sn-1006-shell' || shape === 'wolf-rayet-ejecta' ? 64 : shape === 'episodic-dust-shell' ? 76 : shape === 'cats-eye' ? 54 : 44};
     float stepSize = (end - start) / float(steps);
     vec3 accumulated = vec3(0.0);
     float transmission = 1.0;
@@ -309,6 +321,7 @@ export function NebulaVolume({
       if (!paused) {
         const elapsed = motion.current + Math.min(delta, 0.1) * rate;
         if (shape === 'shocked-shell') motion.current = Math.min(elapsed, 18);
+        else if (shape === 'episodic-dust-shell') motion.current = (motion.current + (elapsed - motion.current) * 0.13) % 1;
         else if (shape === 'dust-spiral') motion.current = Math.min(elapsed, 16);
         else motion.current = elapsed % (shape === 'light-echo' ? 14 : (2 * Math.PI) / 5);
       }

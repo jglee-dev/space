@@ -1,6 +1,8 @@
 import { message } from '@/i18n/messages';
 import type { Galaxy, Source } from '../types';
 
+import { localVolumePhotometrySource } from '../local-group-photometry';
+
 const dwarfCatalog = { label: 'McConnachie · Nearby dwarf galaxy catalog', href: 'https://doi.org/10.26093/cds/vizier.51440004' };
 const panStarrs = { label: 'Martin et al. · Lacerta I and Cassiopeia III', href: 'https://doi.org/10.1088/0004-637x/772/1/15' };
 
@@ -92,6 +94,12 @@ const milkyWay: readonly DwarfRow[] = [
   ['sextans-dsph', 'Sextans dSph', 153.2625, -1.614722, 86, 0.695, 'dwarf-elliptical', ['Sextans I', '육분의자리 왜소은하']],
   ['leo-dwarf-i', 'Leo I', 152.117083, 12.306389, 254, 0.251, 'dwarf-elliptical', ['UGC 5470', 'DDO 74', 'Regulus Dwarf']],
   ['leo-dwarf-ii', 'Leo II', 168.37, 22.151667, 233, 0.176, 'dwarf-elliptical', ['Leo B', 'UGC 6253', 'DDO 93']],
+  ['antlia-ii', 'Antlia II', 143.8079, -36.6991, 124.17, 3.76192, 'dwarf-elliptical', ['공기펌프자리 II'], { sources: [localVolumePhotometrySource], replacesCatalog: true }],
+  ['crater-ii', 'Crater II', 177.31, -18.413, 116.57, 1.05419, 'dwarf-elliptical', ['컵자리 II'], { sources: [localVolumePhotometrySource], replacesCatalog: true }],
+  ['canes-venatici-i', 'Canes Venatici I', 202.0091, 33.5521, 210.86, 0.43617, 'dwarf-elliptical', ['사냥개자리 I'], { sources: [localVolumePhotometrySource], replacesCatalog: true }],
+  ['bootes-i', 'Bootes I', 210.020417, 14.5166, 66.37, 0.28402, 'dwarf-elliptical', ['목동자리 I'], { sources: [localVolumePhotometrySource], replacesCatalog: true }],
+  ['ursa-major-i', 'Ursa Major I', 158.7706, 51.9479, 97.27, 0.2345, 'dwarf-elliptical', ['큰곰자리 I'], { sources: [localVolumePhotometrySource], replacesCatalog: true }],
+  ['eridanus-ii', 'Eridanus II', 56.08375, -43.533806, 369.83, 0.24797, 'dwarf-elliptical', ['에리다누스자리 II'], { sources: [localVolumePhotometrySource], replacesCatalog: true }],
 ];
 
 const andromeda: readonly DwarfRow[] = [
@@ -138,6 +146,22 @@ const andromeda: readonly DwarfRow[] = [
   ['andromeda-xxv', 'Andromeda XXV', 7.537083, 46.851944, 813, 0.709, 'dwarf-elliptical', ['And XXV', '안드로메다 XXV']],
   ['andromeda-xxxi', 'Andromeda XXXI', 344.567917, 41.291111, 756, 0.912, 'dwarf-elliptical', ['Lacerta I', 'And XXXI', '안드로메다 XXXI'], { sources: [panStarrs], replacesCatalog: true }],
   ['andromeda-xxxii', 'Andromeda XXXII', 8.9975, 51.559722, 772, 1.456, 'dwarf-elliptical', ['Cassiopeia III', 'And XXXII', '안드로메다 XXXII'], { sources: [panStarrs], replacesCatalog: true }],
+  ['andromeda-x', 'Andromeda X', 16.6475, 44.8075, 630.96, 0.19994, 'dwarf-elliptical', ['안드로메다 X', 'And X'], { sources: [localVolumePhotometrySource], replacesCatalog: true }],
+  ['andromeda-xiv', 'Andromeda XIV', 12.89583, 29.68972, 772.68, 0.33549, 'dwarf-elliptical', ['안드로메다 XIV', 'And XIV'], { sources: [localVolumePhotometrySource], replacesCatalog: true }],
+  ['andromeda-xv', 'Andromeda XV', 18.57625, 38.11972, 748.17, 0.28209, 'dwarf-elliptical', ['안드로메다 XV', 'And XV'], { sources: [localVolumePhotometrySource], replacesCatalog: true }],
+  ['andromeda-xvi', 'Andromeda XVI', 14.87625, 32.376111, 517.61, 0.14988, 'dwarf-elliptical', ['안드로메다 XVI', 'And XVI'], { sources: [localVolumePhotometrySource], replacesCatalog: true }],
+  [
+    'andromeda-xxviii',
+    'Andromeda XXVIII',
+    338.171667,
+    31.214944,
+    744.73,
+    0.29842,
+    'dwarf-elliptical',
+    ['안드로메다 XXVIII', 'And XXVIII'],
+    { sources: [localVolumePhotometrySource], replacesCatalog: true },
+  ],
+  ['lgs-3', 'LGS 3', 15.979167, 21.885, 605.34, 0.36845, 'irregular', ['물고기자리 왜소은하', 'Pisces Dwarf'], { sources: [localVolumePhotometrySource], replacesCatalog: true }],
 ];
 
 export function dwarfGalaxies(rows: readonly DwarfRow[], summary: Galaxy['summary'], parentGalaxyId?: string): Galaxy[] {

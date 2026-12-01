@@ -19,3 +19,5 @@ export { bulletWebbSources } from './bullet-webb-sources';
 export { macsImages, macsMembers } from './macs-j0416-survey';
 export { pandoraArcs, pandoraMembers } from './pandora-survey';
 export { distantObjects, featuredObjects, galaxies, galaxyAssociations, localGroup, milkyWay, observableUniverse, superclusters, systems };
+
+export { localGalaxyPhotometry } from './local-group-photometry';

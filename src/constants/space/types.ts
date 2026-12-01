@@ -132,6 +132,7 @@ export type StarSystem = {
   /** 먼 궤도까지 보는 추가 시점(예: 프록시마 궤도). */
   wideOverview?: { distance: number; label: CatalogText };
   summary?: CatalogText;
+  protoplanetaryDisk?: { color: string; bands: readonly { radiusAu: number; widthAu: number; opacity: number }[] };
   observation?: { file: string; width: number; height: number; alt: CatalogText; caption: CatalogText; source: Source };
   neighborhood?: { distanceLightYears: number; rightAscension: number; declination: number; source: Source };
   galacticPath?: { radialAmplitudeKpc: number; minRadiusKpc?: number; periodYears: number; color: string; source: Source };
@@ -272,6 +273,8 @@ export type FeaturedObject = {
       | 'shocked-shell'
       | 'southern-ring'
       | 'dust-spiral'
+      | 'episodic-dust-shell'
+      | 'dense-molecular-cloud'
       | 'edge-on-disk'
       | 'homunculus'
       | 'light-echo'
@@ -320,7 +323,7 @@ export type AccretionDisk = {
   width: number;
   contrast: number;
   observationMap?: string;
-  jet?: { map: string; counterjet: number; collimation: number };
+  jet?: { map: string; counterjet: number; collimation: number; observation?: { file: string; source: Source } };
 };
 
 /** 초은하단 지도 위 은하군·은하단(첫 member 가 지도 기준 은하). */

@@ -3,6 +3,8 @@ import { pegasi51 } from './51-pegasi';
 import { alphaCentauri } from './alpha-centauri';
 import { barnardStar } from './barnard-star';
 import { epsilonEridani } from './epsilon-eridani';
+import { hlTau } from './hl-tau';
+import { pds70 } from './pds-70';
 import { hr8799 } from './hr-8799';
 import { kepler16 } from './kepler-16';
 import { m31EclipsingBinary } from './m31-eclipsing-binary';
@@ -28,6 +30,8 @@ export const systems: readonly StarSystem[] = [
   lhs1140,
   pegasi51,
   hr8799,
+  pds70,
+  hlTau,
   kepler16,
   arScorpii,
   m31EclipsingBinary,

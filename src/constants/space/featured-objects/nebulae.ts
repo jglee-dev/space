@@ -254,6 +254,29 @@ export const orionNebula: FeaturedObject = {
   ],
 };
 
+export const sagittariusB2: FeaturedObject = {
+  id: 'sagittarius-b2',
+  name: message('catalog.featured-objects.sagittarius-b2.name'),
+  designation: 'Sagittarius B2 · Sgr B2',
+  aliases: ['Sgr B2', 'SgrB2', '궁수자리 B2', 'Sagittarius B2 molecular cloud'],
+  description: message('catalog.featured-objects.sagittarius-b2.description'),
+  kind: 'star-forming-region',
+  observationStatus: 'observed',
+  distanceLightYears: 26000,
+  rightAscension: 266.83325,
+  declination: -28.397425,
+  extentLightYears: 42,
+  color: '#ed9c60',
+  observationImage: { file: '/textures/nebulae/star-forming/sagittarius-b2/webb.webp', shape: 'dense-molecular-cloud' },
+  sources: [
+    {
+      label: 'NASA, ESA, CSA, STScI, A. Ginsburg, N. Budaiev, T. Yoo, A. Pagan · Webb NIRCam',
+      href: 'https://science.nasa.gov/missions/webb/nasas-webb-explores-largest-star-forming-cloud-in-milky-way/',
+    },
+    { label: 'NASA Webb · NIRCam field and scale', href: 'https://science.nasa.gov/asset/webb/sagittarius-b2-nircam-compass-image/' },
+  ],
+};
+
 export const ngc346: FeaturedObject = {
   id: 'ngc-346',
   name: message('catalog.featured-objects.ngc-346.name'),

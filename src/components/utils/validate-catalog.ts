@@ -4,7 +4,7 @@ import { neighborhoodPath, readExplorerQuery } from './paths';
 import { createSearchCatalog, searchCatalog } from './catalog-search';
 import { regionMarkers } from './cluster-markers';
 import { languages, translate, type Locale } from '@/i18n/messages';
-import { distantObjects, featuredObjects, galaxies, galaxyAssociations, localGroup, milkyWay, observableUniverse, superclusters, systems } from '@/constants/space';
+import { distantObjects, featuredObjects, galaxies, galaxyAssociations, localGroup, localGalaxyPhotometry, milkyWay, observableUniverse, superclusters, systems } from '@/constants/space';
 
 function requireValue(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(`Catalog: ${message}`);
@@ -31,6 +31,13 @@ function checkRelationships() {
     const external = (system.galaxyId ?? milkyWay.id) !== milkyWay.id;
     requireValue(external ? system.galaxyMarkerKpc && !system.neighborhood : system.neighborhood || system.id === milkyWay.systemId, `${system.id}: not placed on any map`);
 
+    if (system.protoplanetaryDisk) {
+      const { bands } = system.protoplanetaryDisk;
+      requireValue(
+        bands.length > 0 && bands.every(({ radiusAu, widthAu, opacity }) => Number.isFinite(radiusAu) && radiusAu > 0 && Number.isFinite(widthAu) && widthAu > 0 && opacity > 0 && opacity <= 1),
+        `${system.id}: invalid disk bands`,
+      );
+    }
     if (system.observation) {
       const { file, width, height } = system.observation;
       requireValue(/^\/textures\/.*\.webp$/.test(file) && Number.isInteger(width) && width > 0 && Number.isInteger(height) && height > 0, `${system.id}: invalid observation image`);
@@ -83,7 +90,14 @@ function checkRelationships() {
     checkReference(`${object.id}.galaxyId`, object.galaxyId, galaxyIds);
     checkReference(`${object.id}.parentObjectId`, object.parentObjectId, objectIds);
   }
-  for (const galaxy of localGroup.galaxies) requireValue(galaxies.includes(galaxy), `${galaxy.id}: local group galaxy missing from galaxies`);
+  for (const galaxy of localGroup.galaxies) {
+    requireValue(galaxies.includes(galaxy), `${galaxy.id}: local group galaxy missing from galaxies`);
+    const photometry = localGalaxyPhotometry(galaxy.id);
+    requireValue(
+      photometry && Number.isFinite(photometry.absoluteV) && (photometry.apparentV === undefined || Number.isFinite(photometry.apparentV)),
+      `${galaxy.id}: invalid Local Group V magnitudes`,
+    );
+  }
   for (const { id, members } of galaxyAssociations) {
     for (const member of members) requireValue(member.superclusterId === undefined, `${id}.${member.id}: association members must not set superclusterId`);
   }

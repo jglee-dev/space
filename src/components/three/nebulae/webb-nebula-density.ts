@@ -179,3 +179,62 @@ export const cartwheelDensity = /* glsl */ `
     return vec4(color, (thinDisk * disk + 10.0 * bulge) * edge);
   }
 `;
+
+export const episodicDustShellDensity = /* glsl */ `
+  vec4 density(vec3 p) {
+    vec3 q = vec3(p.x + 0.12, p.y - 0.06, p.z);
+    float depth = 0.83 * q.z - 0.56 * q.x;
+    vec3 tilted = vec3(0.83 * q.x + 0.56 * q.z, q.y, 1.34 * depth);
+    float radius = length(tilted);
+    if (radius > 1.04) return vec4(0.0);
+    float azimuth = atan(tilted.y, tilted.x + 0.00001);
+    float grain = noise(tilted * 18.0);
+    float uneven = 0.021 * sin(3.0 * azimuth) + 0.036 * tilted.x;
+    float shell = 0.5 + 0.5 * cos(6.2831853 * ((radius + uneven) / 0.054 - motion));
+    float cap = smoothstep(-0.68, 0.58, tilted.x / max(radius, 0.001));
+    float envelope = smoothstep(0.035, 0.14, radius) * (1.0 - smoothstep(0.72, 1.03, radius));
+    vec3 base = mix(vec3(0.44, 0.57, 0.87), vec3(0.67, 0.38, 0.24), smoothstep(0.10, 0.80, radius));
+    vec3 image = observe(0.5 + p.xy * 0.45, 0.8, base);
+    return vec4(mix(base, image * 1.4, 0.32), pow(shell, 2.5) * envelope * cap * (1.8 + grain * 3.0));
+  }
+`;
+
+export const denseMolecularCloudDensity = /* glsl */ `
+  float molecularClump(vec3 p, vec3 center, vec3 axes) {
+    float radius = length((p - center) / axes);
+    return 1.0 - smoothstep(0.28, 1.0, radius);
+  }
+
+  vec4 density(vec3 p) {
+    if (dot(p, p) > 1.08) return vec4(0.0);
+
+    // Overlapping clouds occupy different depths. The reference image supplies
+    // broad color only, so individual stars never become streaks along the ray.
+    vec3 warp = p + 0.20 * vec3(
+      noise(p * 3.7 + vec3(7.0, 1.0, 4.0)) - 0.5,
+      noise(p * 3.7 + vec3(3.0, 8.0, 1.0)) - 0.5,
+      noise(p * 3.7 + vec3(2.0, 4.0, 9.0)) - 0.5
+    );
+    float mass = 0.85 * molecularClump(warp, vec3(-0.42, 0.20, -0.20), vec3(0.55, 0.36, 0.47));
+    mass += 0.80 * molecularClump(warp, vec3(-0.38, -0.28, 0.26), vec3(0.45, 0.40, 0.43));
+    mass += 0.76 * molecularClump(warp, vec3(0.17, 0.16, 0.28), vec3(0.48, 0.36, 0.44));
+    mass += 0.90 * molecularClump(warp, vec3(0.48, -0.12, -0.27), vec3(0.39, 0.46, 0.39));
+    mass += 0.43 * molecularClump(warp, vec3(0.02, -0.22, -0.19), vec3(0.53, 0.34, 0.61));
+    if (mass < 0.005) return vec4(0.0);
+
+    float turbulence = 0.68 * noise(warp * 7.0) + 0.32 * noise(warp * 16.0);
+    float grain = noise(warp * 32.0);
+    float laneDistance = abs(warp.y + 0.16 * sin(warp.x * 4.5 + warp.z * 3.7) - 0.27 * warp.z);
+    float lane = mix(0.18, 1.0, smoothstep(0.015, 0.16, laneDistance + 0.045 * turbulence));
+    float knots = molecularClump(warp, vec3(0.30, 0.08, 0.23), vec3(0.21, 0.19, 0.23));
+    knots += 0.72 * molecularClump(warp, vec3(-0.43, -0.27, 0.33), vec3(0.27, 0.22, 0.26));
+    knots += 0.52 * molecularClump(warp, vec3(0.52, -0.11, -0.31), vec3(0.22, 0.26, 0.25));
+    float structure = smoothstep(0.20, 0.65, turbulence);
+    vec3 dust = mix(vec3(0.14, 0.08, 0.09), vec3(0.67, 0.30, 0.16), structure);
+    dust = mix(dust, vec3(1.0, 0.48, 0.17), clamp(knots * 0.88, 0.0, 1.0));
+    vec2 referenceUv = clamp(0.5 + (warp.xy + vec2(0.10, -0.08) * warp.z) * 0.48, 0.002, 0.998);
+    vec3 referenceColor = mapped ? textureLod(observation, referenceUv, 7.0).rgb : dust;
+    vec3 color = mix(dust, referenceColor, 0.18);
+    return vec4(color, 5.4 * mass * lane * (0.22 + 0.78 * structure) * (0.76 + 0.26 * grain + 0.52 * knots));
+  }
+`;

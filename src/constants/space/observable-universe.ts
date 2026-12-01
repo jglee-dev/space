@@ -131,7 +131,20 @@ export const distantObjects: readonly DistantObject[] = [
     declination: 2.05239,
     color: '#8bbcff',
     visibleJet: true,
-    accretionDisk: { rate: 0.67, width: 0.12, contrast: 0.72, jet: { map: '/textures/quasars/3c-273/hubble-jet-profile.png', counterjet: 0.12, collimation: 0.69 } },
+    accretionDisk: {
+      rate: 0.67,
+      width: 0.12,
+      contrast: 0.72,
+      jet: {
+        map: '/textures/quasars/3c-273/hubble-jet-profile.png',
+        counterjet: 0.12,
+        collimation: 0.69,
+        observation: {
+          file: '/textures/quasars/3c-273/hubble.webp',
+          source: { label: 'ESA/Hubble & NASA · WFPC2', href: 'https://esahubble.org/images/potw1346a/' },
+        },
+      },
+    },
     summary: message('catalog.observable-universe.3c-273.summary'),
     sources: [
       { label: 'ESA/Hubble & NASA · Optical jet brightness profile', href: 'https://esahubble.org/images/potw1346a/' },

@@ -137,6 +137,31 @@ export const apep: FeaturedObject = {
   ],
 };
 
+export const wr140: FeaturedObject = {
+  id: 'wr-140',
+  name: message('catalog.featured-objects.wr-140.name'),
+  designation: 'WR 140 · HD 193793',
+  aliases: ['WR140', 'Wolf-Rayet 140', '볼프 레이에 140', 'HD 193793'],
+  description: message('catalog.featured-objects.wr-140.description'),
+  kind: 'wind-binary',
+  observationStatus: 'observed',
+  distanceLightYears: 5600,
+  rightAscension: 305.11658,
+  declination: 43.85452,
+  extentLightYears: 3,
+  color: '#d8aa93',
+  embeddedCluster: [
+    [-0.16, 0.07, 0],
+    [-0.11, 0.06, 0.035],
+  ],
+  observationImage: { file: '/textures/stars/wr-140/webb.webp', shape: 'episodic-dust-shell' },
+  sources: [
+    { label: 'NASA, ESA, CSA, STScI, NASA-JPL, Caltech · Webb MIRI', href: 'https://science.nasa.gov/asset/webb/wolf-rayet-140-miri/' },
+    { label: 'NASA Webb · Dust shell expansion', href: 'https://science.nasa.gov/missions/webb/webb-watches-carbon-rich-dust-shells-form-expand-in-star-system/' },
+    { label: 'NASA/JPL · WR 140 orbital cycle', href: 'https://science.nasa.gov/photojournal/dust-rings-in-the-wolf-rayet-140-system/' },
+  ],
+};
+
 export const etaCarinae: FeaturedObject = {
   id: 'eta-carinae',
   name: message('catalog.featured-objects.eta-carinae.name'),
