@@ -69,6 +69,17 @@ export const distantObjects: readonly DistantObject[] = [
     id: 'bullet-cluster',
     kind: 'galaxy-cluster',
     clusterModel: 'bullet',
+    comparisonImage: {
+      file: '/textures/galaxies/bullet-cluster/webb-chandra.webp',
+      source: {
+        label: 'NASA, ESA, CSA, STScI, CXC; J. Jee, S. Cha & K. Finner',
+        href: 'https://science.nasa.gov/asset/webb/bullet-cluster-webb-and-chandra-image/',
+      },
+      annotations: [
+        { feature: 'gas', position: [0.69, 0.46] },
+        { feature: 'mass', position: [0.25, 0.55] },
+      ],
+    },
     name: message('catalog.observable-universe.bullet-cluster.name'),
     aliases: ['Bullet Cluster', '1E 0657−56', '1E 0657-56'],
     observationStatus: 'observed',

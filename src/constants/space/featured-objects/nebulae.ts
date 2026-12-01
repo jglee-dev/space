@@ -175,7 +175,7 @@ export const crabNebula: FeaturedObject = {
   declination: 22.0145,
   extentLightYears: 6,
   color: '#70cddd',
-  observationImage: { file: '/textures/nebulae/supernova-remnants/crab-nebula/webb.webp', shape: 'crab' },
+  observationImage: { file: '/textures/nebulae/supernova-remnants/crab-nebula/webb.webp', shape: 'crab', annotations: [{ feature: 'filaments', position: [0.29, 0.5] }] },
   sources: [
     { label: 'NASA, ESA, CSA, STScI, T. Temim (Princeton University) · CC BY 4.0', href: 'https://esawebb.org/images/weic2326a/' },
     { label: message('catalog.featured-objects.crab-nebula.source.nasa-crab-nebula-observations'), href: 'https://science.nasa.gov/asset/hubble/crab-nebula-2/' },

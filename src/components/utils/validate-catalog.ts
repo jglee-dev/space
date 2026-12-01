@@ -4,7 +4,19 @@ import { neighborhoodPath, readExplorerQuery } from './paths';
 import { createSearchCatalog, searchCatalog } from './catalog-search';
 import { regionMarkers } from './cluster-markers';
 import { languages, translate, type Locale } from '@/i18n/messages';
-import { distantObjects, featuredObjects, galaxies, galaxyAssociations, localGroup, localGalaxyPhotometry, milkyWay, observableUniverse, superclusters, systems } from '@/constants/space';
+import {
+  distantObjects,
+  featuredObjects,
+  galaxies,
+  galaxyAssociations,
+  localGroup,
+  localGalaxyPhotometry,
+  milkyWay,
+  observableUniverse,
+  superclusters,
+  systems,
+  type ObservationAnnotation,
+} from '@/constants/space';
 
 function requireValue(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(`Catalog: ${message}`);
@@ -12,6 +24,15 @@ function requireValue(condition: unknown, message: string): asserts condition {
 
 function checkReference(field: string, id: string | undefined, knownIds: ReadonlySet<string>) {
   requireValue(id === undefined || knownIds.has(id), `${field}: unknown ID ${id}`);
+}
+
+function checkObservationAnnotations(id: string, annotations: readonly ObservationAnnotation[]) {
+  const features = new Set(annotations.map(({ feature }) => feature));
+  requireValue(features.size === annotations.length, `${id}: duplicate observation annotation`);
+  requireValue(
+    annotations.every(({ position }) => position.every((coordinate) => Number.isFinite(coordinate) && coordinate >= 0 && coordinate <= 1)),
+    `${id}: invalid observation annotation position`,
+  );
 }
 
 function checkRelationships() {
@@ -87,8 +108,22 @@ function checkRelationships() {
     checkReference(`${galaxy.id}.superclusterId`, galaxy.superclusterId, regionIds);
   }
   for (const object of featuredObjects) {
+    if (object.observationImage?.annotations) {
+      const { annotations, shape } = object.observationImage;
+      checkObservationAnnotations(object.id, annotations);
+      requireValue(shape === 'crab' && annotations.every(({ feature }) => feature === 'filaments'), `${object.id}: unsupported volume annotation`);
+    }
     checkReference(`${object.id}.galaxyId`, object.galaxyId, galaxyIds);
     checkReference(`${object.id}.parentObjectId`, object.parentObjectId, objectIds);
+  }
+  for (const object of distantObjects) {
+    if (!object.comparisonImage) continue;
+    const { annotations } = object.comparisonImage;
+    checkObservationAnnotations(object.id, annotations);
+    requireValue(
+      object.kind === 'galaxy-cluster' && object.clusterModel === 'bullet' && annotations.every(({ feature }) => feature === 'gas' || feature === 'mass'),
+      `${object.id}: unsupported cluster annotation`,
+    );
   }
   for (const galaxy of localGroup.galaxies) {
     requireValue(galaxies.includes(galaxy), `${galaxy.id}: local group galaxy missing from galaxies`);

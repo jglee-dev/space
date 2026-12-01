@@ -1,6 +1,9 @@
 import type { CatalogText } from '@/i18n/messages';
 
 export type BodyKind = 'star' | 'planet' | 'dwarf-planet' | 'small-body' | 'moon' | 'spacecraft';
+export type ObservationFeature = 'filaments' | 'gas' | 'mass';
+export type ObservationAnnotation = { feature: ObservationFeature; position: readonly [number, number] };
+
 export type ClusterLayer = 'galaxies' | 'gas' | 'mass';
 
 export type BodySilhouette = 'irregular' | 'lobed' | 'rounded-box';
@@ -262,6 +265,7 @@ export type FeaturedObject = {
   observationImage?: {
     file: string;
     telescope?: 'hubble' | 'chandra' | 'eso';
+    annotations?: readonly ObservationAnnotation[];
     shape:
       | 'crab'
       | 'ring'
@@ -367,6 +371,7 @@ export type DistantVolumeModel = { file: string; shape: 'cartwheel' | 'quintet' 
 
 type DistantObjectFields = {
   id: string;
+  comparisonImage?: { file: string; source: Source; annotations: readonly ObservationAnnotation[] };
   observationScale?: { lightYears: number; spanInModelRadii: number; reference: 'field' | 'ring' };
   aliases?: readonly string[];
   name: CatalogText;
