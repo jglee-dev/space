@@ -25,6 +25,9 @@ export function DetailsPanel({
   scale,
   recenter,
   layers,
+  onResetObservationView,
+  highlightFilaments,
+  onToggleFilaments,
   onClose,
   onNavigate,
   onSelectCluster,
@@ -45,6 +48,9 @@ export function DetailsPanel({
     showPolarization: boolean;
     onPolarizationChange: (show: boolean) => void;
   };
+  onResetObservationView: () => void;
+  highlightFilaments: boolean;
+  onToggleFilaments: () => void;
   onClose: () => void;
   onNavigate: (next: Target, nextOverview?: RecordedView) => void;
   onSelectCluster: (id: string) => void;
@@ -86,13 +92,15 @@ export function DetailsPanel({
     return (
       <UniverseDetails
         object={distantObject}
+        onResetObservationView={onResetObservationView}
         showCounterjet={layers.showCounterjet}
         onCounterjetChange={layers.onCounterjetChange}
         clusterLayer={layers.clusterLayer}
         onClusterLayerChange={layers.onClusterLayerChange}
       />
     );
-  if (featuredObject) return <FeaturedObjectDetails object={featuredObject} />;
+  if (featuredObject)
+    return <FeaturedObjectDetails object={featuredObject} onResetObservationView={onResetObservationView} highlightFilaments={highlightFilaments} onToggleFilaments={onToggleFilaments} />;
   if (groupView) return <LocalGroupDetails focus={activeGalaxy} />;
   if (extraView) return <GalaxySummaryDetails galaxy={activeGalaxy} />;
   if (neighborhoodView) return <NeighborhoodDetails />;

@@ -14,14 +14,16 @@ const [westOrigin, northOrigin] = bulletSkyPosition(104.61441266, -55.94834987);
 // Expand the presentation without changing the relative sky positions used for matching.
 export const bulletDisplaySpread: [number, number, number] = [1.08, 1.2, 1.32];
 
+/** Normalized top-left image coordinates registered to the NIRCam model field. */
+export function bulletImagePosition([x, y]: readonly [number, number]): [number, number] {
+  const right = (x * 4000 - referenceX) * sceneUnitsPerPixel;
+  const up = (referenceY - y * 1678) * sceneUnitsPerPixel;
+  return [westOrigin + right * Math.cos(radians) - up * Math.sin(radians), northOrigin + right * Math.sin(radians) + up * Math.cos(radians)];
+}
+
 export const webbSources = bulletWebbSources.map(([x, y, radius]) => {
-  const right = (x - referenceX) * sceneUnitsPerPixel;
-  const up = (referenceY - y) * sceneUnitsPerPixel;
-  return {
-    x: westOrigin + right * Math.cos(radians) - up * Math.sin(radians),
-    y: northOrigin + right * Math.sin(radians) + up * Math.cos(radians),
-    size: radius * sceneUnitsPerPixel,
-  };
+  const [west, north] = bulletImagePosition([x / 4000, y / 1678]);
+  return { x: west, y: north, size: radius * sceneUnitsPerPixel };
 });
 
 const vertex = /* glsl */ `

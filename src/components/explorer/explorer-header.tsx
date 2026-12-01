@@ -11,6 +11,7 @@ import { DEFAULT_SYSTEM_ID, type ExplorerViewState, type RecordedView, type Syst
 import styles from '../explore.module.scss';
 
 export type HeaderActions = {
+  navigateSearch: (url: string) => void;
   navigateSpace: (url: string, entry?: ZoomHandoff) => void;
   navigateTo: (next: Target, nextOverview?: RecordedView) => void;
   selectSystem: (id: string) => void;
@@ -90,7 +91,7 @@ export function ExplorerHeader({
         </p>
       </div>
       <div className={styles.headerActions}>
-        <CatalogSearch systems={systems} onSelect={actions.navigateSpace} currentPath={currentPath} currentName={locationLabel} quickLinks={quickLinks}>
+        <CatalogSearch systems={systems} onSelect={actions.navigateSearch} currentPath={currentPath} currentName={locationLabel} quickLinks={quickLinks}>
           <div className={styles.controls} role="group" aria-label={t('navigation.galacticScales')}>
             <h2>{t('navigation.galacticScales')}</h2>
             <button type="button" aria-pressed={universeView && !distantObject} onClick={() => actions.enterUniverse()}>

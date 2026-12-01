@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef, type RefObject } from 'react';
-import { BackSide, MathUtils, Vector3, type Mesh, type ShaderMaterial, type Texture } from 'three';
+import { BackSide, MathUtils, Vector2, Vector3, type Mesh, type ShaderMaterial, type Texture } from 'three';
 import { previewVisibility } from '../maps/map-detail';
 import { animatedVolumeShapes, REALTIME_DAYS_PER_SECOND } from '../../utils/orbit';
 import {
@@ -53,7 +53,14 @@ const crabDensity = /* glsl */ `
     vec3 blue = mix(vec3(0.027, 0.15, 0.26), vec3(0.19, 0.53, 0.74), brightness);
     vec3 color = mix(blue, mapped * 1.35, 0.71);
     color = mix(color, mix(vec3(0.55, 0.16, 0.050), vec3(1.0, 0.57, 0.28), cloud), clamp(filaments * 2.7, 0.0, 0.83));
-    return vec4(color, gas * 2.2 + filaments * 1.6);
+    float emphasis = 0.0;
+    if (highlightFilaments) {
+      // Use the same UV as the Webb sample so the highlight stays attached to the observed patch.
+      float footprint = 1.0 - smoothstep(0.045, 0.17, distance(uv, filamentUv));
+      emphasis = footprint * filaments;
+      color = mix(color, vec3(1.0, 0.66, 0.30), clamp(emphasis * 9.0, 0.0, 0.78));
+    }
+    return vec4(color, gas * 2.2 + filaments * 1.6 + emphasis * 6.0);
   }
 `;
 
@@ -198,6 +205,8 @@ function fragment(shape: NebulaVolumeShape, preview: boolean) {
   uniform bool mapped;
   uniform float visibility;
   uniform float motion;
+  uniform bool highlightFilaments;
+  uniform vec2 filamentUv;
   uniform mat4 projectionMatrix;
 
   ${spatialNoise}
@@ -276,6 +285,7 @@ export function NebulaVolume({
   paused = true,
   daysPerSecond = REALTIME_DAYS_PER_SECOND,
   activityDays,
+  filamentPosition,
 }: {
   texture?: Texture;
   radius: number;
@@ -284,6 +294,7 @@ export function NebulaVolume({
   paused?: boolean;
   daysPerSecond?: number;
   activityDays?: RefObject<number>;
+  filamentPosition?: readonly [number, number];
 }) {
   const mesh = useRef<Mesh>(null);
   const material = useRef<ShaderMaterial>(null);
@@ -298,8 +309,10 @@ export function NebulaVolume({
       mapped: { value: texture !== undefined },
       visibility: { value: 1 },
       motion: { value: initialPhase },
+      highlightFilaments: { value: filamentPosition !== undefined },
+      filamentUv: { value: new Vector2(filamentPosition?.[0] ?? 0, 1 - (filamentPosition?.[1] ?? 0)) },
     }),
-    [texture, initialPhase],
+    [texture, initialPhase, filamentPosition],
   );
 
   useFrame(({ camera, size }, delta) => {

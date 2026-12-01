@@ -4,7 +4,7 @@ import { CelestialLabels } from '../explorer/celestial-labels';
 import { useLanguage } from '@/i18n/language';
 import { Line, OrbitControls, PerspectiveCamera, Stars } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useContext, useCallback, useMemo, useRef } from 'react';
+import { useContext, useCallback, useMemo, useRef, type ComponentRef } from 'react';
 import { MathUtils, Quaternion, Vector3 } from 'three';
 import { milkyWay, type StarSystem } from '@/constants/space';
 import { KM_PER_AU, KM_PER_LIGHT_YEAR } from '@/constants/space/units';
@@ -54,21 +54,24 @@ const LABEL_OFFSETS = [
 function Map({
   systems,
   markers,
+  focus,
   projectLabels,
   reportDistance,
   onExit,
-  onEnterSolar,
+  onEnterSystem,
 }: {
   systems: readonly StarSystem[];
   markers: ReturnType<typeof createMarkers>;
+  focus?: string;
   projectLabels: ProjectLabels;
   reportDistance: ReportDistanceScale;
   onExit: (entry: ZoomHandoff) => void;
-  onEnterSolar: () => void;
+  onEnterSystem: () => void;
 }) {
   const aspect = useThree((state) => state.size.width / Math.max(1, state.size.height));
   const distance = neighborhoodOverviewDistance(systems, aspect);
-  const camera = useThree((state) => state.camera);
+  const orbit = useRef<ComponentRef<typeof OrbitControls>>(null);
+  const center = markers.find(({ system }) => system.id === focus)?.position;
   const zoomStart = useRef(0);
   const projected = useMemo(() => new Vector3(), []);
   const minDistance = Math.min(24, distance * 0.25);
@@ -76,7 +79,7 @@ function Map({
 
   useFrame(({ camera, size }) => {
     camera.updateMatrixWorld();
-    reportDistance(kmPerPixel(camera, size.height, camera.position.length(), 1) * KM_PER_LIGHT_YEAR);
+    reportDistance(kmPerPixel(camera, size.height, orbit.current?.getDistance() ?? distance, 1) * KM_PER_LIGHT_YEAR);
     const screenMarkers = markers.map(({ system, position }) => {
       projected.copy(position).project(camera);
       return {
@@ -91,22 +94,25 @@ function Map({
 
   return (
     <>
-      <PerspectiveCamera makeDefault fov={44} far={maxDistance + distance} position={[0, 0, distance]} />
+      <PerspectiveCamera makeDefault fov={44} far={maxDistance + distance} position={[center?.x ?? 0, center?.y ?? 0, (center?.z ?? 0) + distance]} />
       <OrbitControls
         makeDefault
+        ref={orbit}
+        target={center}
         enablePan={false}
         minDistance={minDistance}
         maxDistance={maxDistance}
         onStart={() => {
-          zoomStart.current = camera.position.length();
+          zoomStart.current = orbit.current?.getDistance() ?? 0;
         }}
         onEnd={() => {
-          const offset = projected.copy(camera.position);
+          if (!orbit.current) return;
+          const offset = projected.subVectors(orbit.current.object.position, orbit.current.target);
           const current = offset.length();
           if (zoomedOut(zoomStart.current, current) && current >= maxDistance * 0.99) {
             onExit({ direction: offset.normalize().toArray(), distanceAu: (current * KM_PER_LIGHT_YEAR) / KM_PER_AU });
           } else if (zoomedIn(zoomStart.current, current) && current <= minDistance * 1.01) {
-            onEnterSolar();
+            onEnterSystem();
           }
         }}
       />
@@ -126,53 +132,60 @@ function Map({
 
 export default function NeighborhoodScene({
   systems,
+  focus,
   onSelect,
   reportDistance,
   onExit,
 }: {
   systems: readonly StarSystem[];
+  focus?: string;
   onSelect: (id: string) => void;
   reportDistance: ReportDistanceScale;
   onExit: (entry: ZoomHandoff) => void;
 }) {
   const { t, catalogText, number } = useLanguage();
   const showLabels = useContext(CelestialLabels);
-  const enterSolar = useCallback(() => onSelect(milkyWay.systemId), [onSelect]);
   const markers = useMemo(() => createMarkers(systems), [systems]);
+  const focusedSystem = markers.find(({ system }) => system.id === focus)?.system.id;
+  const enterFocusedSystem = useCallback(() => onSelect(focusedSystem ?? milkyWay.systemId), [focusedSystem, onSelect]);
   const labels = useRef<Record<string, HTMLDivElement>>({});
-  const projectLabels = useCallback<ProjectLabels>((screenMarkers, width, height) => {
-    const entries = screenMarkers.flatMap((marker) => {
-      const label = labels.current[marker.id];
-      const button = label?.firstElementChild;
-      return label && button instanceof HTMLElement ? [{ ...marker, label, halfWidth: button.offsetWidth / 2, halfHeight: button.offsetHeight / 2 }] : [];
-    });
-    const occupied: { x: number; y: number; halfWidth: number; halfHeight: number }[] = [];
-    for (const { x, y, visible, label, halfWidth, halfHeight } of entries) {
-      label.style.visibility = 'hidden';
-      if (!visible) continue;
-      const position = LABEL_OFFSETS.map(([dx, dy]) => ({
-        x: MathUtils.clamp(x + dx * (halfWidth + 14), halfWidth + 8, width - halfWidth - 8),
-        y: MathUtils.clamp(y + dy * (halfHeight + 20), Math.min(height / 3, 108) + halfHeight, height - halfHeight - 16),
-      })).find((candidate) => occupied.every((other) => Math.abs(candidate.x - other.x) >= halfWidth + other.halfWidth + 8 || Math.abs(candidate.y - other.y) >= halfHeight + other.halfHeight + 8));
-      if (!position) continue;
-      const dx = position.x - x;
-      const dy = position.y - y;
-      occupied.push({ ...position, halfWidth, halfHeight });
-      label.style.visibility = 'visible';
-      label.style.left = `${x}px`;
-      label.style.top = `${y}px`;
-      label.style.setProperty('--label-x', `${dx}px`);
-      label.style.setProperty('--label-y', `${dy}px`);
-      label.style.setProperty('--label-angle', `${Math.atan2(dy, dx)}rad`);
-      label.style.setProperty('--label-distance', `${Math.hypot(dx, dy)}px`);
-    }
-  }, []);
+  const projectLabels = useCallback<ProjectLabels>(
+    (screenMarkers, width, height) => {
+      const entries = screenMarkers.flatMap((marker) => {
+        const label = labels.current[marker.id];
+        const button = label?.firstElementChild;
+        return label && button instanceof HTMLElement ? [{ ...marker, label, halfWidth: button.offsetWidth / 2, halfHeight: button.offsetHeight / 2 }] : [];
+      });
+      entries.sort((a, b) => Number(b.id === focus) - Number(a.id === focus));
+      const occupied: { x: number; y: number; halfWidth: number; halfHeight: number }[] = [];
+      for (const { x, y, visible, label, halfWidth, halfHeight } of entries) {
+        label.style.visibility = 'hidden';
+        if (!visible) continue;
+        const position = LABEL_OFFSETS.map(([dx, dy]) => ({
+          x: MathUtils.clamp(x + dx * (halfWidth + 14), halfWidth + 8, width - halfWidth - 8),
+          y: MathUtils.clamp(y + dy * (halfHeight + 20), Math.min(height / 3, 108) + halfHeight, height - halfHeight - 16),
+        })).find((candidate) => occupied.every((other) => Math.abs(candidate.x - other.x) >= halfWidth + other.halfWidth + 8 || Math.abs(candidate.y - other.y) >= halfHeight + other.halfHeight + 8));
+        if (!position) continue;
+        const dx = position.x - x;
+        const dy = position.y - y;
+        occupied.push({ ...position, halfWidth, halfHeight });
+        label.style.visibility = 'visible';
+        label.style.left = `${x}px`;
+        label.style.top = `${y}px`;
+        label.style.setProperty('--label-x', `${dx}px`);
+        label.style.setProperty('--label-y', `${dy}px`);
+        label.style.setProperty('--label-angle', `${Math.atan2(dy, dx)}rad`);
+        label.style.setProperty('--label-distance', `${Math.hypot(dx, dy)}px`);
+      }
+    },
+    [focus],
+  );
   return (
     <>
       <CanvasBoundary>
         <Canvas dpr={[1, 1.5]} role="group" aria-label={t('canvas.solarNeighborhood')}>
           <KeyboardOrbitControls />
-          <Map systems={systems} markers={markers} projectLabels={projectLabels} reportDistance={reportDistance} onExit={onExit} onEnterSolar={enterSolar} />
+          <Map systems={systems} markers={markers} focus={focus} projectLabels={projectLabels} reportDistance={reportDistance} onExit={onExit} onEnterSystem={enterFocusedSystem} />
         </Canvas>
       </CanvasBoundary>
       <div className={styles.nearbyLabels}>
@@ -188,7 +201,7 @@ export default function NeighborhoodScene({
               className={styles.nearbyAnchor}
             >
               {showLabels ? (
-                <button className={styles.nearbyMarker} type="button" onClick={() => onSelect(system.id)}>
+                <button className={styles.nearbyMarker} type="button" aria-current={system.id === focus || undefined} onClick={() => onSelect(system.id)}>
                   <strong>{catalogText(system.name)}</strong>
                   <span>{distanceLightYears === 0 ? t('navigation.distanceReference') : t('units.lightYears', [number(distanceLightYears, 2)])}</span>
                 </button>

@@ -95,6 +95,10 @@ export function Explorer() {
   const [showSuperclusterFlows, setShowSuperclusterFlows] = useState(false);
   const [clusterLayer, setClusterLayer] = useState<ClusterLayer>('galaxies');
   const [spaceEntry, setSpaceEntry] = useState<ZoomHandoff>();
+  const [filamentObjectId, setFilamentObjectId] = useState<string>();
+  const highlightFilaments = featuredObject !== undefined && filamentObjectId === featuredObject.id;
+  const [observationViewRevision, setObservationViewRevision] = useState(0);
+  const resetObservationView = useCallback(() => setObservationViewRevision((revision) => revision + 1), []);
   const [recenter, setRecenter] = useState(0);
   // 빛의 구면은 출발시킨 항성계에서만 보인다.
   const [light, setLight] = useState<{ systemId: string; startDays: number } | null>(null);
@@ -182,6 +186,7 @@ export function Explorer() {
       setWheelView(null);
       setCenterZoom(null);
       setSpaceEntry(entry);
+      setFilamentObjectId(undefined);
       setShowCounterjet(false);
       setClusterLayer('galaxies');
       const current = new URL(window.location.href);
@@ -190,6 +195,31 @@ export function Explorer() {
       else setRecenter((revision) => revision + 1);
     },
     [locale, setHovered, setComparison, setShowCounterjet, setClusterLayer],
+  );
+  const rememberMapFocus = useCallback(
+    (id: string) => {
+      const current = new URL(window.location.href);
+      if (withoutLocale(current.pathname) !== pathname || current.searchParams.get('focus') === id) return;
+      current.searchParams.set('focus', id);
+      window.history.replaceState(null, '', current);
+    },
+    [pathname],
+  );
+  const navigateSearch = useCallback(
+    (url: string) => {
+      const destination = new URL(url, window.location.href);
+      const system = destination.searchParams.get('system');
+      const target = destination.searchParams.get('target');
+      if (neighborhoodView && system && galaxySystems.some((item) => item.id === system && item.neighborhood)) rememberMapFocus(system);
+      else if (
+        target &&
+        destination.pathname === pathname &&
+        ((view.universeView && !distantObject) || ((view.galaxyView || view.extraView) && !view.cosmicView && !view.groupView && destination.searchParams.get('view') === 'object'))
+      )
+        rememberMapFocus(target);
+      navigateSpace(url);
+    },
+    [distantObject, galaxySystems, navigateSpace, neighborhoodView, pathname, rememberMapFocus, view.cosmicView, view.extraView, view.galaxyView, view.groupView, view.universeView],
   );
   const enterUniverse = useCallback((entry?: ZoomHandoff) => navigateSpace(UNIVERSE_PATH, entry), [navigateSpace]);
   const selectDistantObject = useCallback((id: string) => navigateSpace(distantObjectPath(id)), [navigateSpace]);
@@ -244,6 +274,13 @@ export function Explorer() {
     if (featuredObjectId) navigateSpace(galaxyFocusPath(activeGalaxy.id, featuredObjectId), { direction, distanceAu: featuredReturnDistanceAu });
   };
   const selectSystem = useCallback((id: string) => navigateTo(null, null, id), [navigateTo]);
+  const selectNeighborhoodSystem = useCallback(
+    (id: string) => {
+      if (id !== DEFAULT_SYSTEM_ID) rememberMapFocus(id);
+      selectSystem(id);
+    },
+    [rememberMapFocus, selectSystem],
+  );
   const zoomGalacticCenter = useCallback((close: boolean, entry: ZoomHandoff) => setCenterZoom({ close, entry }), []);
   const selectGalacticCenter = useCallback(() => navigateSpace(systemPath(milkyWay.id, undefined, milkyWay.center.id)), [navigateSpace]);
   const openStarSystem = useCallback((item: StarSystem) => navigateSpace(systemPath(item.galaxyId ?? milkyWay.id, item.id, item.bodies[0].id)), [navigateSpace]);
@@ -270,6 +307,7 @@ export function Explorer() {
             <UniverseScene
               key={`${distantObject ? `object:${distantObject.id}` : `map:${pathname}:${association?.id ?? ''}:${focus ?? ''}`}:${recenter}`}
               object={distantObject}
+              observationViewRevision={observationViewRevision}
               region={region}
               association={association}
               onSelectCluster={enterAssociation}
@@ -290,6 +328,8 @@ export function Explorer() {
             <FeaturedObjectScene
               key={`${featuredObject.id}:${recenter}`}
               object={featuredObject}
+              highlightFilaments={highlightFilaments}
+              observationViewRevision={observationViewRevision}
               reportDistance={reportDistance}
               simulationDaysRef={simulationDaysRef}
               accretionPlaybackTime={accretionPlaybackTime}
@@ -317,7 +357,14 @@ export function Explorer() {
               onSelectSystem={enterMarkedSystem}
             />
           ) : neighborhoodView ? (
-            <NeighborhoodScene systems={galaxySystems} onSelect={selectSystem} onExit={enterGalaxy} reportDistance={reportDistance} />
+            <NeighborhoodScene
+              key={focus ?? 'neighborhood'}
+              focus={focus ?? undefined}
+              systems={galaxySystems}
+              onSelect={selectNeighborhoodSystem}
+              onExit={enterGalaxy}
+              reportDistance={reportDistance}
+            />
           ) : galaxyView && view.galaxyAnchor ? (
             <GalaxyScene
               anchor={view.galaxyAnchor}
@@ -380,6 +427,7 @@ export function Explorer() {
         currentPath={currentPath}
         actions={{
           navigateSpace,
+          navigateSearch,
           navigateTo,
           selectSystem,
           selectSystemBody,
@@ -471,6 +519,9 @@ export function Explorer() {
                 showPolarization: showCenterPolarization,
                 onPolarizationChange: setShowCenterPolarization,
               }}
+              onResetObservationView={resetObservationView}
+              highlightFilaments={highlightFilaments}
+              onToggleFilaments={() => setFilamentObjectId(highlightFilaments ? undefined : featuredObject?.id)}
               onClose={closeInfo}
               onNavigate={navigateTo}
               onSelectCluster={enterAssociation}

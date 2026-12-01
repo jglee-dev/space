@@ -15,6 +15,8 @@ import {
   type GalaxyAssociation,
   type OortCloud,
   type ObservationStatus,
+  type ObservationAnnotation,
+  type ObservationFeature,
   type Source,
   type StarSystem,
 } from '@/constants/space';
@@ -473,13 +475,55 @@ export function NeighborhoodDetails() {
   );
 }
 
-function ObservationComparison({ file, name, source }: { file: string; name: CatalogText; source?: Source }) {
+const observationFeatureColors: Record<ObservationFeature, string> = { filaments: '#ffae68', gas: '#ff8db3', mass: '#88aaff' };
+
+function ObservationComparison({
+  file,
+  name,
+  source,
+  onReset,
+  annotations,
+  activeFeature,
+  onSelectFeature,
+}: {
+  file: string;
+  name: CatalogText;
+  source?: Source;
+  onReset: () => void;
+  annotations?: readonly ObservationAnnotation[];
+  activeFeature?: ObservationFeature;
+  onSelectFeature?: (feature: ObservationFeature) => void;
+}) {
   const { t, catalogText } = useLanguage();
   return (
     <details className={styles.observationComparison}>
       <summary>{t('details.compareObservation')}</summary>
       <figure>
-        <Image src={file} alt={t('details.observationPhoto', [catalogText(name)])} width={320} height={240} unoptimized />
+        <div className={annotations?.length ? styles.annotatedObservation : undefined}>
+          <Image src={file} alt={t('details.observationPhoto', [catalogText(name)])} width={320} height={240} unoptimized />
+          {annotations?.map(({ feature, position: [x, y] }, index) => (
+            <button
+              key={feature}
+              type="button"
+              className={styles.observationPin}
+              style={{ left: `${x * 100}%`, top: `${y * 100}%`, '--feature-color': observationFeatureColors[feature] } as CSSProperties}
+              aria-label={t(`details.observationFeature.${feature}`)}
+              title={t(`details.observationFeature.${feature}`)}
+              aria-pressed={activeFeature === feature}
+              onClick={() => onSelectFeature?.(feature)}
+            >
+              {index + 1}
+            </button>
+          ))}
+        </div>
+        {!!annotations?.length && (
+          <ol className={styles.observationLegend}>
+            {annotations.map(({ feature }) => (
+              <li key={feature}>{t(`details.observationFeature.${feature}`)}</li>
+            ))}
+          </ol>
+        )}
+        {activeFeature && <p role="status">{t(`details.observationFeatureNote.${activeFeature}`)}</p>}
         <figcaption>
           {t('details.observationComparisonNote')}
           {source && (
@@ -492,11 +536,24 @@ function ObservationComparison({ file, name, source }: { file: string; name: Cat
           )}
         </figcaption>
       </figure>
+      <button type="button" onClick={onReset}>
+        {t('details.resetObservationView')}
+      </button>
     </details>
   );
 }
 
-export function FeaturedObjectDetails({ object }: { object: FeaturedObject }) {
+export function FeaturedObjectDetails({
+  object,
+  onResetObservationView,
+  highlightFilaments,
+  onToggleFilaments,
+}: {
+  object: FeaturedObject;
+  onResetObservationView: () => void;
+  highlightFilaments: boolean;
+  onToggleFilaments: () => void;
+}) {
   const { t, catalogText, number, measurement } = useLanguage();
   const radiusRatio = object.radiusSolar ?? (object.radiusKm === undefined ? undefined : object.radiusKm / SOLAR_RADIUS_KM);
   return (
@@ -523,7 +580,17 @@ export function FeaturedObjectDetails({ object }: { object: FeaturedObject }) {
         )}
       </dl>
       <p>{catalogText(object.description)}</p>
-      {object.observationImage && <ObservationComparison file={object.observationImage.file} name={object.name} source={object.sources[0]} />}
+      {object.observationImage && (
+        <ObservationComparison
+          file={object.observationImage.file}
+          name={object.name}
+          source={object.sources[0]}
+          onReset={onResetObservationView}
+          annotations={object.observationImage.annotations}
+          activeFeature={highlightFilaments ? 'filaments' : undefined}
+          onSelectFeature={onToggleFilaments}
+        />
+      )}
       {object.observationImage && (
         <p>
           {t(
@@ -590,12 +657,14 @@ const clusterModelNote = { pandora: 'details.pandoraModel', 'macs-j0416': 'detai
 
 export function UniverseDetails({
   object,
+  onResetObservationView,
   showCounterjet,
   onCounterjetChange,
   clusterLayer,
   onClusterLayerChange,
 }: {
   object?: DistantObject;
+  onResetObservationView: () => void;
   showCounterjet: boolean;
   onCounterjetChange: (visible: boolean) => void;
   clusterLayer: ClusterLayer;
@@ -656,8 +725,17 @@ export function UniverseDetails({
         )}
       </dl>
       <p>{catalogText(object.summary)}</p>
-      {object.kind === 'quasar' && object.accretionDisk.jet?.observation && <ObservationComparison {...object.accretionDisk.jet.observation} name={object.name} />}
-      {'observationModel' in object && <ObservationComparison file={object.observationModel.file} name={object.name} />}
+      {object.comparisonImage && (
+        <ObservationComparison
+          {...object.comparisonImage}
+          name={object.name}
+          onReset={onResetObservationView}
+          activeFeature={clusterLayer === 'galaxies' ? undefined : clusterLayer}
+          onSelectFeature={(feature) => onClusterLayerChange(feature === clusterLayer || feature === 'filaments' ? 'galaxies' : feature)}
+        />
+      )}
+      {object.kind === 'quasar' && object.accretionDisk.jet?.observation && <ObservationComparison {...object.accretionDisk.jet.observation} name={object.name} onReset={onResetObservationView} />}
+      {'observationModel' in object && <ObservationComparison file={object.observationModel.file} name={object.name} onReset={onResetObservationView} />}
       {object.kind === 'quasar' && object.visibleJet && (
         <label className={styles.counterjetToggle}>
           <input type="checkbox" checked={showCounterjet} onChange={(event) => onCounterjetChange(event.currentTarget.checked)} />

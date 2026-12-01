@@ -551,6 +551,7 @@
   font-size: 0.75rem;
 }
 
+.nearbyMarker[aria-current='true'],
 .nearbyMarker:hover,
 .nearbyMarker:focus-visible {
   outline: 2px solid #a8c3e3;
@@ -1093,6 +1094,16 @@
     cursor: pointer;
   }
 
+  button {
+    margin-top: 8px;
+    padding: 5px 9px;
+    border: 1px solid #55505b;
+    border-radius: 6px;
+    background: #24202b;
+    color: #f5e6d4;
+    cursor: pointer;
+  }
+
   figure {
     margin: 8px 0 0;
   }
@@ -1110,4 +1121,43 @@
     margin-top: 6px;
     color: #c8c3cf;
   }
+}
+
+.annotatedObservation {
+  position: relative;
+
+  img {
+    max-height: none;
+  }
+
+  .observationPin {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: grid;
+    place-items: center;
+    min-width: 36px;
+    min-height: 36px;
+    margin: 0;
+    padding: 0;
+    border: 2px solid var(--feature-color);
+    border-radius: 50%;
+    background: #10111be8;
+    color: var(--feature-color);
+
+    &[aria-pressed='true'] {
+      background: var(--feature-color);
+      color: #10111b;
+    }
+
+    &:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 2px;
+    }
+  }
+}
+
+.observationLegend {
+  margin: 6px 0;
+  padding-inline-start: 1.6em;
+  color: #e0d8e4;
 }

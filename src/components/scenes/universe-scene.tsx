@@ -35,6 +35,7 @@ import type { ClusterLayer } from '@/constants/space';
 import { DistanceRings } from '../three/maps/distance-rings';
 import { LaniakeaVolume } from '../three/maps/laniakea-volume';
 import { CanvasBoundary } from '../three/shared/canvas-boundary';
+import { ObservationViewReset } from '../three/shared/observation-view-reset';
 import { KeyboardOrbitControls } from '../three/shared/keyboard-orbit';
 import { GalacticLabelLayer, GalacticMarker } from '../three/maps/galactic-marker';
 import { kmPerPixel, type ReportDistanceScale } from '../utils/distance-scale';
@@ -55,6 +56,7 @@ type Props = {
   accretionPlaybackTime: RefObject<number>;
   entry?: ZoomHandoff;
   reportDistance: ReportDistanceScale;
+  observationViewRevision: number;
 
   onSelectDistantObject: (id: string) => void;
   onSelectGalaxy: (id: string) => void;
@@ -371,7 +373,8 @@ function DistantGalaxyModel({
 
   return (
     <>
-      {object.kind === 'galaxy-cluster' && (object.clusterModel === 'bullet' ? <BulletCluster layer={clusterLayer} /> : <SurveyCluster profile={object.clusterModel} />)}
+      {object.kind === 'galaxy-cluster' &&
+        (object.clusterModel === 'bullet' ? <BulletCluster layer={clusterLayer} annotations={object.comparisonImage?.annotations} /> : <SurveyCluster profile={object.clusterModel} />)}
       {stars ? (
         <points rotation={[0.14, 0.28, -0.24]}>
           <bufferGeometry>
@@ -425,6 +428,7 @@ export default function UniverseScene(props: Props) {
         aria-label={object ? t('canvas.namedObjectModel', [catalogText(object.name)]) : t('canvas.namedMap', [catalogText(props.association?.name ?? props.region?.name ?? observableUniverse.name)])}
       >
         <KeyboardOrbitControls />
+        <ObservationViewReset revision={props.observationViewRevision} />
         {object?.kind === 'quasar' ? (
           <AccretionModel object={object} showCounterjet={props.showCounterjet} onExit={exit} time={props.accretionPlaybackTime} />
         ) : object ? (

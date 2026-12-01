@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { AdditiveBlending, BackSide, Color } from 'three';
-import { bulletMembers, type ClusterLayer, type Galaxy } from '@/constants/space';
+import { bulletMembers, type ClusterLayer, type Galaxy, type ObservationAnnotation } from '@/constants/space';
 import { GalacticLabelLayer, GalacticMarker } from '../maps/galactic-marker';
 import { GalaxyPreview } from './galaxy-preview';
-import { BulletWebbField, bulletDisplaySpread, bulletSkyPosition, webbSources } from './bullet-webb-field';
+import { BulletWebbField, bulletDisplaySpread, bulletImagePosition, bulletSkyPosition, webbSources } from './bullet-webb-field';
 import { useSurfaceMap } from '../shared/use-surface-map';
 
 const members = bulletMembers.map(([ra, dec, redshift], index) => {
@@ -68,13 +68,15 @@ const fragment = /* glsl */ `
 `;
 
 type Cloud = { position: [number, number, number]; scale: [number, number, number] };
-// Illustrative density volumes. Gas peaks lag behind the galaxy/mass concentrations.
-const gas: Cloud[] = [
-  { position: [-0.9, 0.35, 0], scale: [2.45, 1.7, 1.15] },
-  { position: [0.98, -0.25, 0], scale: [1.48, 0.68, 0.72] },
-  { position: [0.3, -0.1, -0.12], scale: [1.62, 0.64, 0.58] },
-];
-const mass: Cloud[] = [
+// Project the observed concentrations onto the sky field. Depth and width are illustrative.
+const cloud = (imagePosition: readonly [number, number], scale: Cloud['scale'], depth = 0): Cloud => ({
+  position: [...bulletImagePosition(imagePosition), depth],
+  scale,
+});
+const mainGas = cloud([0.46, 0.31], [1.77, 1.36, 1.1]);
+const secondaryMass = cloud([0.78, 0.56], [1.34, 0.95, 0.96]);
+const gasBridge = cloud([0.56, 0.43], [1.5, 0.75, 0.57], -0.12);
+const stellarClouds: Cloud[] = [
   { position: [-1.55, 0.4, 0], scale: [2.55, 1.63, 1.4] },
   { position: [1.95, -0.3, 0], scale: [1.57, 1.04, 0.96] },
   { position: [-2.45, 0.7, -0.27], scale: [1.62, 0.96, 0.82] },
@@ -88,10 +90,16 @@ const gasUniforms = makeUniforms('#e54976', 0.34, 0.2);
 const massUniforms = makeUniforms('#518efe', 0.3, 0.08);
 const stellarUniforms = makeUniforms('#e6b77f', 0.032, 0.14);
 
-export function BulletCluster({ layer }: { layer: ClusterLayer }) {
+export function BulletCluster({ layer, annotations }: { layer: ClusterLayer; annotations?: readonly ObservationAnnotation[] }) {
   const [selected, setSelected] = useState<string>();
   const texture = useSurfaceMap('/textures/galaxies/bullet-cluster/webb-sources.webp');
-  const clouds = layer === 'gas' ? gas : mass;
+  const observedPosition = annotations?.find(({ feature }) => feature === layer)?.position;
+  const clouds =
+    layer === 'gas'
+      ? [mainGas, cloud(observedPosition ?? [0.69, 0.46], [0.72, 0.55, 0.72]), gasBridge]
+      : layer === 'mass'
+        ? [cloud(observedPosition ?? [0.25, 0.55], [2.3, 1.4, 1.4]), secondaryMass]
+        : stellarClouds;
   const uniforms = layer === 'gas' ? gasUniforms : layer === 'mass' ? massUniforms : stellarUniforms;
   return (
     <GalacticLabelLayer>
