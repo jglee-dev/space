@@ -7,6 +7,7 @@ import {
   type DistantObject,
   type FeaturedObject,
   galaxyAssociations,
+  featuredObjects,
   localGroup,
   localGalaxyPhotometry,
   milkyWay,
@@ -269,7 +270,17 @@ function RadiantPower({ watts }: { watts: number }) {
   );
 }
 
-export function BlackHoleDetails({ showPolarization, onPolarizationChange, onClose }: { showPolarization: boolean; onPolarizationChange: (visible: boolean) => void; onClose: () => void }) {
+export function BlackHoleDetails({
+  showPolarization,
+  onPolarizationChange,
+  onClose,
+  onResetObservationView,
+}: {
+  showPolarization: boolean;
+  onPolarizationChange: (visible: boolean) => void;
+  onClose: () => void;
+  onResetObservationView: () => void;
+}) {
   const { t, catalogText, number, measurement } = useLanguage();
   const center = milkyWay.center;
   return (
@@ -296,6 +307,9 @@ export function BlackHoleDetails({ showPolarization, onPolarizationChange, onClo
         <input type="checkbox" checked={showPolarization} onChange={(event) => onPolarizationChange(event.currentTarget.checked)} />
         {t('details.ehtPolarizationToggle')}
       </label>
+      {center.observationMaps && (
+        <ObservationComparison file={showPolarization ? center.observationMaps.polarization : center.observationMaps.intensity} name={center.name} onReset={onResetObservationView} schematic />
+      )}
       <ModelNotes>
         {t(showPolarization ? 'details.ehtPolarizationImage' : 'details.ehtIntensityImage')} {t('details.blackHoleShadow')} {t('details.blackHoleFlow')} {t('details.blackHoleFlares')}{' '}
         {t('details.blackHoleLensing')} {t('details.unscaledModel')}
@@ -366,7 +380,17 @@ export function OuterRegionDetails({ system, distant, onToggle }: { system: Star
   );
 }
 
-export function SystemDetails({ system, onSelect, eventClock }: { system: StarSystem; onSelect: (target: Target) => void; eventClock: SkyEventClock }) {
+export function SystemDetails({
+  system,
+  onSelect,
+  eventClock,
+  onResetObservationView,
+}: {
+  system: StarSystem;
+  onSelect: (target: Target) => void;
+  eventClock: SkyEventClock;
+  onResetObservationView: () => void;
+}) {
   const { t, catalogText } = useLanguage();
   const planets = system.bodies.filter((body) => body.kind === 'planet');
   const planetCount = planets.length;
@@ -393,6 +417,11 @@ export function SystemDetails({ system, onSelect, eventClock }: { system: StarSy
             </a>
             <figcaption>{catalogText(observation.caption)}</figcaption>
           </figure>
+          {system.protoplanetaryDisk && (
+            <button type="button" className={styles.observationReset} onClick={onResetObservationView}>
+              {t('details.resetDiskComparisonView')}
+            </button>
+          )}
         </>
       )}
       <ModelNotes>{t('details.auScaleEnlarged')}</ModelNotes>
@@ -475,13 +504,21 @@ export function NeighborhoodDetails() {
   );
 }
 
-const observationFeatureColors: Record<ObservationFeature, string> = { filaments: '#ffae68', gas: '#ff8db3', mass: '#88aaff' };
+const observationFeatureColors: Record<ObservationFeature, string> = {
+  filaments: '#ffae68',
+  gas: '#ff8db3',
+  mass: '#88aaff',
+  'wind-rings': '#dda3ff',
+  'polar-jets': '#a9dfff',
+  'collision-ring': '#ffae84',
+};
 
 function ObservationComparison({
   file,
   name,
   source,
   onReset,
+  schematic,
   annotations,
   activeFeature,
   onSelectFeature,
@@ -490,6 +527,7 @@ function ObservationComparison({
   name: CatalogText;
   source?: Source;
   onReset: () => void;
+  schematic?: boolean;
   annotations?: readonly ObservationAnnotation[];
   activeFeature?: ObservationFeature;
   onSelectFeature?: (feature: ObservationFeature) => void;
@@ -525,7 +563,7 @@ function ObservationComparison({
         )}
         {activeFeature && <p role="status">{t(`details.observationFeatureNote.${activeFeature}`)}</p>}
         <figcaption>
-          {t('details.observationComparisonNote')}
+          {t(schematic ? 'details.schematicObservationNote' : 'details.observationComparisonNote')}
           {source && (
             <>
               {' '}
@@ -536,8 +574,8 @@ function ObservationComparison({
           )}
         </figcaption>
       </figure>
-      <button type="button" onClick={onReset}>
-        {t('details.resetObservationView')}
+      <button type="button" className={styles.observationReset} onClick={onReset}>
+        {t(schematic ? 'details.resetModelView' : 'details.resetObservationView')}
       </button>
     </details>
   );
@@ -545,14 +583,16 @@ function ObservationComparison({
 
 export function FeaturedObjectDetails({
   object,
+  onSelectRelated,
   onResetObservationView,
-  highlightFilaments,
-  onToggleFilaments,
+  observationFeature,
+  onSelectObservationFeature,
 }: {
   object: FeaturedObject;
+  onSelectRelated: (id: string) => void;
   onResetObservationView: () => void;
-  highlightFilaments: boolean;
-  onToggleFilaments: () => void;
+  observationFeature?: ObservationFeature;
+  onSelectObservationFeature: (feature: ObservationFeature) => void;
 }) {
   const { t, catalogText, number, measurement } = useLanguage();
   const radiusRatio = object.radiusSolar ?? (object.radiusKm === undefined ? undefined : object.radiusKm / SOLAR_RADIUS_KM);
@@ -580,6 +620,16 @@ export function FeaturedObjectDetails({
         )}
       </dl>
       <p>{catalogText(object.description)}</p>
+      {featuredObjects
+        .filter((related) => related.id === object.parentObjectId || related.parentObjectId === object.id)
+        .map((related) => (
+          <button key={related.id} className={styles.observationReset} type="button" onClick={() => onSelectRelated(related.id)}>
+            {t('details.viewRelatedObject', [catalogText(related.name)])}
+          </button>
+        ))}
+      {object.accretionDisk?.observationMap && (
+        <ObservationComparison file={object.accretionDisk.observationMap} name={object.name} source={object.sources[0]} onReset={onResetObservationView} schematic />
+      )}
       {object.observationImage && (
         <ObservationComparison
           file={object.observationImage.file}
@@ -587,8 +637,8 @@ export function FeaturedObjectDetails({
           source={object.sources[0]}
           onReset={onResetObservationView}
           annotations={object.observationImage.annotations}
-          activeFeature={highlightFilaments ? 'filaments' : undefined}
-          onSelectFeature={onToggleFilaments}
+          activeFeature={observationFeature}
+          onSelectFeature={onSelectObservationFeature}
         />
       )}
       {object.observationImage && (
@@ -657,6 +707,8 @@ const clusterModelNote = { pandora: 'details.pandoraModel', 'macs-j0416': 'detai
 
 export function UniverseDetails({
   object,
+  observationFeature,
+  onSelectObservationFeature,
   onResetObservationView,
   showCounterjet,
   onCounterjetChange,
@@ -664,6 +716,8 @@ export function UniverseDetails({
   onClusterLayerChange,
 }: {
   object?: DistantObject;
+  observationFeature?: ObservationFeature;
+  onSelectObservationFeature: (feature: ObservationFeature) => void;
   onResetObservationView: () => void;
   showCounterjet: boolean;
   onCounterjetChange: (visible: boolean) => void;
@@ -731,11 +785,25 @@ export function UniverseDetails({
           name={object.name}
           onReset={onResetObservationView}
           activeFeature={clusterLayer === 'galaxies' ? undefined : clusterLayer}
-          onSelectFeature={(feature) => onClusterLayerChange(feature === clusterLayer || feature === 'filaments' ? 'galaxies' : feature)}
+          onSelectFeature={(feature) => {
+            if (feature === 'gas' || feature === 'mass') onClusterLayerChange(feature === clusterLayer ? 'galaxies' : feature);
+          }}
         />
       )}
-      {object.kind === 'quasar' && object.accretionDisk.jet?.observation && <ObservationComparison {...object.accretionDisk.jet.observation} name={object.name} onReset={onResetObservationView} />}
-      {'observationModel' in object && <ObservationComparison file={object.observationModel.file} name={object.name} onReset={onResetObservationView} />}
+      {object.kind === 'quasar' && object.accretionDisk.jet?.observation && (
+        <ObservationComparison {...object.accretionDisk.jet.observation} name={object.name} onReset={onResetObservationView} schematic />
+      )}
+      {'observationModel' in object && (
+        <ObservationComparison
+          file={object.observationModel.file}
+          annotations={object.observationModel.annotations}
+          name={object.name}
+          source={object.sources[0]}
+          activeFeature={observationFeature}
+          onSelectFeature={onSelectObservationFeature}
+          onReset={onResetObservationView}
+        />
+      )}
       {object.kind === 'quasar' && object.visibleJet && (
         <label className={styles.counterjetToggle}>
           <input type="checkbox" checked={showCounterjet} onChange={(event) => onCounterjetChange(event.currentTarget.checked)} />
@@ -770,6 +838,7 @@ export function UniverseDetails({
 export function SuperclusterDetails({
   region,
   association,
+  visibleSurveyCount,
   onSelectCluster,
   onSelectGalaxy,
   showFlows,
@@ -777,6 +846,7 @@ export function SuperclusterDetails({
 }: {
   region: Supercluster;
   association?: GalaxyAssociation;
+  visibleSurveyCount?: number;
   onSelectCluster: (id: string) => void;
   onSelectGalaxy: (id: string) => void;
   showFlows: boolean;
@@ -798,6 +868,7 @@ export function SuperclusterDetails({
         {association.summary && <p>{catalogText(association.summary)}</p>}
         <p>{t('details.virgoClusterMembers')}</p>
         <p>{memberButtons(featured)}</p>
+        {survey.length > 0 && visibleSurveyCount !== undefined && <p role="status">{t('details.visibleSurveyMembers', [visibleSurveyCount, survey.length])}</p>}
         {survey.length > 0 && (
           <details>
             <summary>

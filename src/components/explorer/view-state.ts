@@ -73,8 +73,8 @@ export function explorerView(pathname: string, params: Pick<URLSearchParams, 'ge
   const system = selectedSystem ?? systems[0];
   const galaxyObjects = cached(objectsByGalaxy, activeGalaxy.id, () => featuredObjects.filter((item) => !item.parentObjectId && (item.galaxyId ?? milkyWay.id) === activeGalaxy.id));
   const objectMarkers = cached(objectMarkersByGalaxy, activeGalaxy.id, () => galaxyObjects.map((object) => ({ object, position: featuredGalaxyPosition(object, activeGalaxy) })));
-  const parentObjectId = featuredObjects.find(({ id }) => id === targetParam)?.parentObjectId;
-  const featuredObject = !cosmicView && !groupView && viewParam === 'object' ? galaxyObjects.find(({ id }) => id === (parentObjectId ?? targetParam)) : undefined;
+  const featuredObject =
+    !cosmicView && !groupView && viewParam === 'object' ? featuredObjects.find((item) => item.id === targetParam && (item.galaxyId ?? milkyWay.id) === activeGalaxy.id) : undefined;
   const neighborhoodView = !externalGalaxy && !extraView && (viewParam === 'neighborhood' || (!pathGalaxy && !systemParam && !targetParam && !viewParam));
   const outerRegion = system.outerRegion;
   const cloud = system.oortCloud;

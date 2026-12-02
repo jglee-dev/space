@@ -4,7 +4,7 @@ import { useLanguage } from '@/i18n/language';
 import type { CatalogText } from '@/i18n/messages';
 import { Line, OrbitControls } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useLayoutEffect, useMemo, useRef, type ComponentRef, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { AdditiveBlending, Box3, MathUtils, Vector3 } from 'three';
 import {
   observableUniverse,
@@ -15,6 +15,7 @@ import {
   milkyWay,
   type DistantObject,
   type DistantVolumeModel,
+  type ObservationFeature,
   type GalaxyAssociation,
   superclusters,
   type Supercluster,
@@ -35,7 +36,7 @@ import type { ClusterLayer } from '@/constants/space';
 import { DistanceRings } from '../three/maps/distance-rings';
 import { LaniakeaVolume } from '../three/maps/laniakea-volume';
 import { CanvasBoundary } from '../three/shared/canvas-boundary';
-import { ObservationViewReset } from '../three/shared/observation-view-reset';
+import { ObservationFieldFraming, ObservationViewReset } from '../three/shared/observation-view-reset';
 import { KeyboardOrbitControls } from '../three/shared/keyboard-orbit';
 import { GalacticLabelLayer, GalacticMarker } from '../three/maps/galactic-marker';
 import { kmPerPixel, type ReportDistanceScale } from '../utils/distance-scale';
@@ -57,6 +58,8 @@ type Props = {
   entry?: ZoomHandoff;
   reportDistance: ReportDistanceScale;
   observationViewRevision: number;
+  observationFeature?: ObservationFeature;
+  onSurveyVisible: (associationId: string, count: number) => void;
 
   onSelectDistantObject: (id: string) => void;
   onSelectGalaxy: (id: string) => void;
@@ -66,7 +69,12 @@ type Props = {
 const KM_PER_MAP_UNIT = 1e6 * KM_PER_LIGHT_YEAR;
 const DISTANT_VOLUME_RADIUS = 5.6;
 // 관측 볼륨 모형마다 영상과 맞는 카메라 구도(quintet-density 의 재투영 상수가 이 위치를 전제한다).
-const volumeCamera: Record<DistantVolumeModel['shape'], [number, number, number]> = { cartwheel: [1.7, 1.0, 14.6], quintet: [0.36, 0.46, 15.8], merger: [0.32, 0.36, 12.5] };
+const volumeCamera: Record<DistantVolumeModel['shape'], [number, number, number]> = {
+  cartwheel: [1.7, 1.0, 14.6],
+  quintet: [0.36, 0.46, 15.8],
+  merger: [0.32, 0.36, 12.5],
+  'tidal-pair': [0.32, 0.36, 13.8],
+};
 const RADIUS = observableUniverse.radiusMillionLightYears;
 const VIEW = new Vector3(0.29, 0.39, 1).normalize();
 const ORIGIN = new Vector3();
@@ -137,6 +145,7 @@ function UniverseMap({
   onSelectCluster,
   accretionPlaybackTime,
   showSuperclusterFlows,
+  onSurveyVisible,
 }: Props) {
   const { t, catalogText } = useLanguage();
   // superclusters 는 안쪽 → 바깥 순서, 우주 전체는 마지막 다음 칸.
@@ -183,6 +192,28 @@ function UniverseMap({
   const flowRegion = !association && region?.flowModel === 'laniakea' ? region : undefined;
   const mapCenter = useMemo(() => (association ? new Box3().setFromPoints(markers.map(({ position }) => position)).getCenter(new Vector3()) : ORIGIN), [association, markers]);
   const focusedLandmark = !region && !association ? landmarks.find(({ id }) => id === focus) : undefined;
+  const surveyMarkers = useMemo(() => (association?.volumeMembers ? markers.filter(({ galaxy }) => galaxy && !galaxy.morphology) : []), [association, markers]);
+  const [visibleSurvey, setVisibleSurvey] = useState<ReadonlySet<string>>(() => new Set());
+  const projection = useMemo(() => new Vector3(), []);
+  const updateSurvey = useCallback(
+    (camera: Parameters<typeof projection.project>[0], distanceRatio: number) => {
+      if (!surveyMarkers.length) return;
+      camera.updateMatrixWorld();
+      const budget = distanceRatio > 0.7 ? 12 : distanceRatio > 0.33 ? 40 : 96;
+      const candidates = surveyMarkers.flatMap(({ galaxyId, position }) => {
+        projection.copy(position).project(camera);
+        return galaxyId && Math.abs(projection.x) <= 1.06 && Math.abs(projection.y) <= 1.06 && Math.abs(projection.z) <= 1 ? [{ id: galaxyId, offset: projection.x ** 2 + projection.y ** 2 }] : [];
+      });
+      candidates.sort((a, b) => a.offset - b.offset);
+      const next = new Set(candidates.slice(0, budget).map(({ id }) => id));
+      setVisibleSurvey((current) => (current.size === next.size && [...next].every((id) => current.has(id)) ? current : next));
+    },
+    [projection, surveyMarkers],
+  );
+  useEffect(() => {
+    if (association && surveyMarkers.length) onSurveyVisible(association.id, visibleSurvey.size);
+  }, [association, onSurveyVisible, surveyMarkers.length, visibleSurvey.size]);
+
   const orbitTarget = focusedLandmark?.position ?? mapCenter;
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const initialDistance = useRef(0);
@@ -206,7 +237,11 @@ function UniverseMap({
     orbit.target.copy(orbitTarget);
     camera.position.copy(orbitTarget).addScaledVector(cameraDirection, distance);
     orbit.update();
-  }, [camera, association, entry, entryLimit, focusedLandmark, getState, gridRadius, orbitTarget, region]);
+    updateSurvey(camera, distance / preset);
+  }, [camera, association, entry, entryLimit, focusedLandmark, getState, gridRadius, orbitTarget, region, updateSurvey]);
+  useEffect(() => {
+    if (controls.current) updateSurvey(camera, controls.current.getDistance() / preset);
+  }, [camera, height, preset, updateSurvey, width]);
   useFrame(({ camera, size }) => {
     const orbit = controls.current;
     if (!orbit) return;
@@ -230,6 +265,7 @@ function UniverseMap({
           {markers.map(({ galaxy, galaxyId, clusterId, position }, index) => {
             const member = galaxy ?? galaxies.find(({ id }) => id === galaxyId);
             if (member) {
+              if (association?.volumeMembers && !member.morphology && !visibleSurvey.has(member.id)) return null;
               const radius = association?.volumeMembers ? 0.12 + member.modelRadiusKpc * 0.004 : preset * 0.019;
               return (
                 <RegionGalaxyModel
@@ -320,6 +356,7 @@ function UniverseMap({
           const orbit = controls.current;
           if (!orbit) return;
           const radius = orbit.getDistance();
+          updateSurvey(camera, radius / preset);
           const handoff = {
             distanceAu: (radius * KM_PER_MAP_UNIT) / KM_PER_AU,
             direction: direction.subVectors(orbit.object.position, orbit.target).normalize().toArray(),
@@ -335,11 +372,13 @@ function UniverseMap({
 
 function DistantGalaxyModel({
   object,
+  observationFeature,
   onExit,
   clusterLayer,
   reportDistance,
 }: {
   object: Exclude<DistantObject, { kind: 'quasar' }>;
+  observationFeature?: ObservationFeature;
   onExit: () => void;
   clusterLayer: ClusterLayer;
   reportDistance: ReportDistanceScale;
@@ -383,7 +422,7 @@ function DistantGalaxyModel({
           <pointsMaterial color={object.color} size={0.043} transparent opacity={0.38} depthWrite={false} blending={AdditiveBlending} />
         </points>
       ) : (
-        volumeShape && <NebulaVolume texture={texture} radius={DISTANT_VOLUME_RADIUS} shape={volumeShape} />
+        volumeShape && <NebulaVolume texture={texture} radius={DISTANT_VOLUME_RADIUS} shape={volumeShape} annotation={volume?.annotations?.find(({ feature }) => feature === observationFeature)} />
       )}
       <OrbitControls
         makeDefault
@@ -428,13 +467,14 @@ export default function UniverseScene(props: Props) {
         aria-label={object ? t('canvas.namedObjectModel', [catalogText(object.name)]) : t('canvas.namedMap', [catalogText(props.association?.name ?? props.region?.name ?? observableUniverse.name)])}
       >
         <KeyboardOrbitControls />
+        {object && ('observationModel' in object || object.comparisonImage) && <ObservationFieldFraming />}
         <ObservationViewReset revision={props.observationViewRevision} />
         {object?.kind === 'quasar' ? (
           <AccretionModel object={object} showCounterjet={props.showCounterjet} onExit={exit} time={props.accretionPlaybackTime} />
         ) : object ? (
           <>
             {object.kind !== 'galaxy-cluster' && <CosmicBackground />}
-            <DistantGalaxyModel key={object.id} object={object} onExit={exit} clusterLayer={props.clusterLayer} reportDistance={props.reportDistance} />
+            <DistantGalaxyModel key={object.id} object={object} onExit={exit} observationFeature={props.observationFeature} clusterLayer={props.clusterLayer} reportDistance={props.reportDistance} />
           </>
         ) : (
           <GalacticLabelLayer>

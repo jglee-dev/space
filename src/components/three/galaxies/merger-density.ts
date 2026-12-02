@@ -19,8 +19,43 @@ export const galaxyMergerDensity = /* glsl */ `
     float mass = (a.x * 7.3 + b.x * 6.2 + (a.y * 3.0 + b.y * 2.7 + tail) * (0.70 + knots * 1.6)) * haze;
     vec3 color = mix(vec3(0.75, 0.51, 0.38), vec3(0.44, 0.56, 0.91), smoothstep(-0.35, 0.42, p.x));
     color = mix(color, vec3(1.0, 0.88, 0.71), smoothstep(0.06, 0.68, a.x + b.x));
-    vec3 photo = observe(0.5 + p.xy * vec2(0.47, 0.57), 0.27, color);
-    float facing = smoothstep(0.23, 0.86, abs(normalize(localEye).z));
-    return vec4(mix(color, photo * 1.8, mapped ? 0.59 * facing : 0.0), mass);
+    vec3 photo = observeVolume(p, 0.5 + observedPlane(p, p.z) * vec2(0.47, 0.57), 0.60, color);
+    return vec4(mix(color, photo * 1.55, mapped ? 0.52 : 0.0), mass);
+  }
+`;
+
+export const tidalPairDensity = /* glsl */ `
+  vec4 density(vec3 p) {
+    // The two galaxies occupy separate depths. The Penguin's disk bends into a broad arc.
+    vec3 egg = (p - vec3(-0.47, -0.20, 0.21)) * vec3(1.6, 0.9, 1.15);
+    float eggRadius = length(egg);
+    float companion = 5.2 * exp(-125.0 * eggRadius * eggRadius) + 1.5 * exp(-21.0 * eggRadius * eggRadius);
+    vec3 core = (p - vec3(0.06, 0.36, -0.04)) * vec3(1.1, 1.6, 1.3);
+    float nucleus = exp(-52.0 * dot(core, core));
+
+    float curvedAxis = 0.28 - 0.72 * ((p.y - 0.02) * (p.y - 0.02)) + 0.14 * p.y;
+    float diskEnd = smoothstep(-0.61, -0.49, p.y) * (1.0 - smoothstep(0.36, 0.50, p.y));
+    float radialOffset = p.x - curvedAxis;
+    float diskDepth = -0.19 + 0.55 * p.y + 0.46 * radialOffset + 0.13 * sin(p.y * 6.5);
+    float grain = noise(p * vec3(35.0, 31.0, 36.0));
+    float verticalOffset = p.z - diskDepth;
+    float disk = exp(-28.0 * radialOffset * radialOffset - 43.0 * verticalOffset * verticalOffset) * diskEnd;
+    float streamOffset = verticalOffset - 0.13 * sin(p.y * 7.5 - 0.4);
+    float stream = exp(-87.0 * radialOffset * radialOffset - 95.0 * streamOffset * streamOffset) * diskEnd;
+    float knots = smoothstep(0.38, 0.78, grain);
+    vec3 hook = p - vec3(-0.10, 0.35, 0.12);
+    hook.y += hook.x * 0.19;
+    float tip = exp(-dot(hook * vec3(3.9, 13.0, 8.1), hook * vec3(3.9, 13.0, 8.1)));
+    float halo = exp(-4.8 * dot(p.xy * vec2(1.15, 0.84), p.xy * vec2(1.15, 0.84)) - 24.0 * p.z * p.z);
+    float mass = companion + 4.2 * nucleus + 2.8 * disk * (0.34 + grain) + 1.9 * stream * (0.31 + knots) + 1.9 * tip + 0.4 * halo;
+
+    vec2 uv = vec2(0.427, 0.460) + observedPlane(p, p.z) * vec2(0.49, 0.35);
+    vec3 color = mix(vec3(0.28, 0.38, 0.70), vec3(0.97, 0.56, 0.30), smoothstep(0.04, 0.75, disk * (0.48 + grain) + tip + nucleus));
+    color = mix(color, vec3(0.79, 0.86, 1.0), smoothstep(0.25, 3.3, companion));
+    vec3 photo = observe(uv, 1.05, color);
+    // Anchor the photo to the disk and companion in object space, including from behind.
+    float imageWeight = mapped ? clamp(max(disk * 0.94, max(nucleus, max(tip, companion * 0.35))), 0.0, 0.9) : 0.0;
+    float signal = smoothstep(0.009, 0.27, max(photo.r, max(photo.g, photo.b)));
+    return vec4(mix(color, photo * 1.44, imageWeight), mass * mix(1.0, 0.30 + 1.45 * signal, imageWeight));
   }
 `;

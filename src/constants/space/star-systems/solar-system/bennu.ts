@@ -28,6 +28,7 @@ export const bennu: Body = {
     periodDays,
   },
   shapeModel: '/models/star-systems/solar/small-bodies/bennu/bennu-nasa.glb',
+  shapeModelExposure: 2.25,
   note: message('catalog.bennu.note'),
   sources: [
     { label: 'NASA · Bennu', href: 'https://science.nasa.gov/solar-system/asteroids/101955-bennu/facts/' },

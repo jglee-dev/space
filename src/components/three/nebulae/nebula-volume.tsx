@@ -1,3 +1,4 @@
+import type { ObservationAnnotation } from '@/constants/space';
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef, type RefObject } from 'react';
 import { BackSide, MathUtils, Vector2, Vector3, type Mesh, type ShaderMaterial, type Texture } from 'three';
@@ -15,14 +16,15 @@ import {
   southernRingDensity,
 } from './webb-nebula-density';
 import { catsEyeDensity, homunculusDensity, lightEchoDensity } from './hubble-nebula-density';
-import { butterflyDensity, debrisDiskDensity, velaWindDensity } from './observed-structure-density';
+import { butterflyDensity, crabPulsarWindDensity, debrisDiskDensity, velaWindDensity } from './observed-structure-density';
 import { horseheadDensity, tychoShellDensity, wolfRayetDensity } from './observed-cloud-density';
 import { helixDensity, sn1006ShellDensity } from './helix-and-sn1006-density';
 import { ngc346Density } from './ngc-346-density';
 import { jewelBugDensity } from './jewel-bug-density';
 import { windBubbleDensity, oxygenRemnantDensity } from './wind-and-oxygen-density';
 import { quintetDensity } from '../galaxies/quintet-density';
-import { galaxyMergerDensity } from '../galaxies/merger-density';
+import { starFormingCavityDensity, embeddedStellarNurseryDensity } from './stellar-cloud-density';
+import { galaxyMergerDensity, tidalPairDensity } from '../galaxies/merger-density';
 import { protostarBowsDensity, symbioticOutflowDensity } from './stellar-outflow-density';
 import { betelgeusePlumeDensity } from '../stellar/betelgeuse-plume';
 import { STELLAR_WIND_FADE, STELLAR_WIND_RADIUS, rigelWindDensity, solarWindDensity } from '../stellar/stellar-wind-density';
@@ -54,9 +56,9 @@ const crabDensity = /* glsl */ `
     vec3 color = mix(blue, mapped * 1.35, 0.71);
     color = mix(color, mix(vec3(0.55, 0.16, 0.050), vec3(1.0, 0.57, 0.28), cloud), clamp(filaments * 2.7, 0.0, 0.83));
     float emphasis = 0.0;
-    if (highlightFilaments) {
+    if (selectedFilaments) {
       // Use the same UV as the Webb sample so the highlight stays attached to the observed patch.
-      float footprint = 1.0 - smoothstep(0.045, 0.17, distance(uv, filamentUv));
+      float footprint = 1.0 - smoothstep(0.045, 0.17, distance(uv, annotationUv));
       emphasis = footprint * filaments;
       color = mix(color, vec3(1.0, 0.66, 0.30), clamp(emphasis * 9.0, 0.0, 0.78));
     }
@@ -174,6 +176,7 @@ const densityByShape = {
   'cats-eye': catsEyeDensity,
   'debris-disk': debrisDiskDensity,
   'vela-wind': velaWindDensity,
+  'crab-pulsar-wind': crabPulsarWindDensity,
   butterfly: butterflyDensity,
   horsehead: horseheadDensity,
   'wolf-rayet-ejecta': wolfRayetDensity,
@@ -181,11 +184,14 @@ const densityByShape = {
   helix: helixDensity,
   'sn-1006-shell': sn1006ShellDensity,
   'ngc-346-ridges': ngc346Density,
+  'star-forming-cavity': starFormingCavityDensity,
+  'embedded-stellar-nursery': embeddedStellarNurseryDensity,
   'jewel-bug': jewelBugDensity,
   'wind-bubble': windBubbleDensity,
   'oxygen-remnant': oxygenRemnantDensity,
   quintet: quintetDensity,
   merger: galaxyMergerDensity,
+  'tidal-pair': tidalPairDensity,
   'symbiotic-outflow': symbioticOutflowDensity,
   'protostar-bows': protostarBowsDensity,
   'betelgeuse-plume': betelgeusePlumeDensity,
@@ -194,6 +200,19 @@ const densityByShape = {
   cartwheel: cartwheelDensity,
 };
 export type NebulaVolumeShape = keyof typeof densityByShape;
+const detailedVolumeShapes = new Set<NebulaVolumeShape>([
+  'quintet',
+  'crab-pulsar-wind',
+  'butterfly',
+  'light-echo',
+  'horsehead',
+  'tycho-shell',
+  'sn-1006-shell',
+  'wolf-rayet-ejecta',
+  'tidal-pair',
+  'star-forming-cavity',
+  'embedded-stellar-nursery',
+]);
 const stellarWindShapes = new Set<NebulaVolumeShape>(['betelgeuse-plume', 'rigel-wind', 'solar-wind']);
 
 function fragment(shape: NebulaVolumeShape, preview: boolean) {
@@ -205,8 +224,11 @@ function fragment(shape: NebulaVolumeShape, preview: boolean) {
   uniform bool mapped;
   uniform float visibility;
   uniform float motion;
-  uniform bool highlightFilaments;
-  uniform vec2 filamentUv;
+  uniform bool selectedFilaments;
+  uniform bool selectedWindRings;
+  uniform bool selectedPolarJets;
+  uniform bool selectedCollisionRing;
+  uniform vec2 annotationUv;
   uniform mat4 projectionMatrix;
 
   ${spatialNoise}
@@ -215,6 +237,16 @@ function fragment(shape: NebulaVolumeShape, preview: boolean) {
   }
   vec2 observedPlane(vec3 p, float depth) {
     return (p.xy - depth * vec2(${OBSERVATION_VIEW.offset.join(', ')})) / (1.0 - depth / ${(OBSERVATION_VIEW.distance / OBSERVATION_VIEW.radius).toFixed(2)});
+  }
+
+  // Soften detail away from the observed plane to avoid extruding bright pixels into streaks.
+  vec3 observeVolume(vec3 p, vec2 uv, float bias, vec3 fallback) {
+    float depth = abs(p.z);
+    vec2 shear = vec2(noise(p * 7.1), noise(p * 6.3 + 13.0)) - 0.5;
+    uv += shear * smoothstep(0.08, 0.80, depth) * 0.17;
+    vec2 edge = min(uv, 1.0 - uv);
+    float weight = (1.0 - 0.62 * smoothstep(0.10, 0.78, depth)) * smoothstep(0.0, 0.075, min(edge.x, edge.y));
+    return mix(fallback, observe(uv, bias + 2.1 * depth, fallback), weight);
   }
 
   ${shape === 'crab' ? '#define CRAB_VOLUME' : ''}
@@ -245,7 +277,7 @@ function fragment(shape: NebulaVolumeShape, preview: boolean) {
     }
     if (end <= start) discard;
 
-    const int steps = ${preview ? 28 : shape === 'quintet' || shape === 'butterfly' || shape === 'light-echo' || shape === 'horsehead' || shape === 'tycho-shell' || shape === 'sn-1006-shell' || shape === 'wolf-rayet-ejecta' ? 64 : shape === 'episodic-dust-shell' ? 76 : shape === 'cats-eye' ? 54 : 44};
+    const int steps = ${preview ? 28 : detailedVolumeShapes.has(shape) ? 64 : shape === 'episodic-dust-shell' ? 76 : shape === 'cats-eye' ? 54 : 44};
     float stepSize = (end - start) / float(steps);
     vec3 accumulated = vec3(0.0);
     float transmission = 1.0;
@@ -285,7 +317,7 @@ export function NebulaVolume({
   paused = true,
   daysPerSecond = REALTIME_DAYS_PER_SECOND,
   activityDays,
-  filamentPosition,
+  annotation,
 }: {
   texture?: Texture;
   radius: number;
@@ -294,7 +326,7 @@ export function NebulaVolume({
   paused?: boolean;
   daysPerSecond?: number;
   activityDays?: RefObject<number>;
-  filamentPosition?: readonly [number, number];
+  annotation?: ObservationAnnotation;
 }) {
   const mesh = useRef<Mesh>(null);
   const material = useRef<ShaderMaterial>(null);
@@ -302,17 +334,20 @@ export function NebulaVolume({
   const initialPhase = shape === 'light-echo' ? 4 : 0;
   const motion = useRef(initialPhase);
   const activityStart = useRef<number | null>(null);
-  const rate = Math.max(0.18, 1 + 0.32 * Math.log10(daysPerSecond / REALTIME_DAYS_PER_SECOND));
+  const rate = Math.max(0.18, 1 + 0.32 * Math.log10(Math.abs(daysPerSecond) / REALTIME_DAYS_PER_SECOND));
   const uniforms = useMemo(
     () => ({
       observation: { value: texture ?? null },
       mapped: { value: texture !== undefined },
       visibility: { value: 1 },
       motion: { value: initialPhase },
-      highlightFilaments: { value: filamentPosition !== undefined },
-      filamentUv: { value: new Vector2(filamentPosition?.[0] ?? 0, 1 - (filamentPosition?.[1] ?? 0)) },
+      selectedFilaments: { value: annotation?.feature === 'filaments' },
+      selectedWindRings: { value: annotation?.feature === 'wind-rings' },
+      selectedPolarJets: { value: annotation?.feature === 'polar-jets' },
+      selectedCollisionRing: { value: annotation?.feature === 'collision-ring' },
+      annotationUv: { value: new Vector2(annotation?.position[0] ?? 0, 1 - (annotation?.position[1] ?? 0)) },
     }),
-    [texture, initialPhase, filamentPosition],
+    [texture, initialPhase, annotation],
   );
 
   useFrame(({ camera, size }, delta) => {
@@ -335,6 +370,7 @@ export function NebulaVolume({
         const elapsed = motion.current + Math.min(delta, 0.1) * rate;
         if (shape === 'shocked-shell') motion.current = Math.min(elapsed, 18);
         else if (shape === 'episodic-dust-shell') motion.current = (motion.current + (elapsed - motion.current) * 0.13) % 1;
+        else if (shape === 'crab-pulsar-wind') motion.current = (motion.current + Math.sign(daysPerSecond) * Math.min(delta, 0.1) * rate) % ((2 * Math.PI) / 5);
         else if (shape === 'dust-spiral') motion.current = Math.min(elapsed, 16);
         else motion.current = elapsed % (shape === 'light-echo' ? 14 : (2 * Math.PI) / 5);
       }

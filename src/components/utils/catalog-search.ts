@@ -80,35 +80,33 @@ export function createSearchCatalog(systems: readonly StarSystem[]) {
       kind: 'details.supermassiveBlackHole',
       aliases: ['Sgr A*', milkyWay.center.id],
     },
-    ...featuredObjects
-      .filter(({ parentObjectId }) => !parentObjectId)
-      .map(
-        ({ id, name, designation, kind, galaxyId = milkyWay.id, aliases = [] }): Entry => ({
-          name,
-          designation,
-          context: galaxies.find((galaxy) => galaxy.id === galaxyId)?.name,
-          path: featuredObjectPath(galaxyId, id),
-          kind:
-            kind === 'pulsar' || kind === 'pulsar-wind-nebula'
-              ? 'search.pulsar'
-              : kind === 'neutron-star'
-                ? 'search.neutronStar'
-                : kind === 'magnetar'
-                  ? 'search.magnetar'
-                  : kind === 'supergiant'
-                    ? 'body.star'
-                    : kind === 'black-hole'
-                      ? 'details.supermassiveBlackHole'
-                      : kind === 'open-cluster' || kind === 'globular-cluster'
-                        ? 'search.starCluster'
-                        : kind === 'planetary-nebula'
-                          ? 'search.planetaryNebula'
-                          : kind === 'x-ray-binary'
-                            ? 'details.xRayBinary'
-                            : 'navigation.featuredObjects',
-          aliases: [id, ...aliases],
-        }),
-      ),
+    ...featuredObjects.map(
+      ({ id, name, designation, kind, galaxyId = milkyWay.id, aliases = [] }): Entry => ({
+        name,
+        designation,
+        context: galaxies.find((galaxy) => galaxy.id === galaxyId)?.name,
+        path: featuredObjectPath(galaxyId, id),
+        kind:
+          kind === 'pulsar' || kind === 'pulsar-wind-nebula'
+            ? 'search.pulsar'
+            : kind === 'neutron-star'
+              ? 'search.neutronStar'
+              : kind === 'magnetar'
+                ? 'search.magnetar'
+                : kind === 'supergiant'
+                  ? 'body.star'
+                  : kind === 'black-hole'
+                    ? 'details.supermassiveBlackHole'
+                    : kind === 'open-cluster' || kind === 'globular-cluster'
+                      ? 'search.starCluster'
+                      : kind === 'planetary-nebula'
+                        ? 'search.planetaryNebula'
+                        : kind === 'x-ray-binary'
+                          ? 'details.xRayBinary'
+                          : 'navigation.featuredObjects',
+        aliases: [id, ...aliases],
+      }),
+    ),
     ...distantObjects.map(
       ({ id, name, kind, aliases = [] }): Entry => ({
         name,

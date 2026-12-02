@@ -15,6 +15,7 @@ export const animatedVolumeShapes: ReadonlySet<string> = new Set([
   'edge-on-disk',
   'light-echo',
   'vela-wind',
+  'crab-pulsar-wind',
   'symbiotic-outflow',
   'protostar-bows',
 ]);

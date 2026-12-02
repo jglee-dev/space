@@ -69,6 +69,7 @@ export const j0740Pulsar: FeaturedObject = {
 export const crabPulsar: FeaturedObject = {
   id: 'crab-pulsar',
   parentObjectId: 'crab-nebula',
+  aliases: ['Crab Pulsar', 'PSR B0531+21', 'PSR J0534+2200'],
   name: message('catalog.featured-objects.crab-pulsar.name'),
   designation: message('catalog.featured-objects.crab-pulsar.designation'),
   description: message('catalog.featured-objects.crab-pulsar.description'),
@@ -77,12 +78,24 @@ export const crabPulsar: FeaturedObject = {
   distanceLightYears: 6500,
   rightAscension: 83.63308,
   declination: 22.0145,
-  extentLightYears: 0,
+  // The observed X-ray image spans 10 ly. The model uses its inner ~4.8 ly field.
+  extentLightYears: 4,
+  observationImage: {
+    file: '/textures/pulsars/crab-pulsar/chandra.webp',
+    shape: 'crab-pulsar-wind',
+    telescope: 'chandra',
+    annotations: [
+      { feature: 'wind-rings', position: [0.553, 0.509] },
+      { feature: 'polar-jets', position: [0.442, 0.586] },
+    ],
+  },
   radiusKm: 10,
   radiusBasis: 'model-assumption',
   spinSeconds: 0.033,
   color: '#a4d8ff',
   sources: [
+    { label: 'NASA/CXC/SAO · Chandra X-ray image', href: 'https://chandra.si.edu/photo/2017/crab/' },
+    { label: 'Chandra · Inner rings and jets', href: 'https://chandra.si.edu/photo/2002/0052/' },
     { label: message('catalog.featured-objects.crab-pulsar.source.nasa-nicer-rotation-period'), href: 'https://heasarc.gsfc.nasa.gov/docs/nicer/science_nuggets/20200402.html' },
     { label: message('catalog.featured-objects.crab-pulsar.source.webb-wisps'), href: 'https://science.nasa.gov/asset/webb/crab-nebula-nircam-and-miri-image/' },
     { label: message('catalog.featured-objects.crab-pulsar.source.crab-pulsar-emission-model-assumed-radius'), href: 'https://doi.org/10.1017/S002237781600043Xa' },

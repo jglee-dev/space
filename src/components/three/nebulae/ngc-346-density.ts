@@ -31,17 +31,14 @@ export const ngc346Density = /* glsl */ `
     float knots = smoothstep(0.27, 0.77, 0.57 * coarse + 0.43 * grain);
     float gas = tight * (3.4 + 14.0 * lace * knots) + spread * (0.35 + 2.2 * knots);
 
-    vec3 view = normalize(localEye);
-    float depth = view.z < 0.0 ? -p.z : p.z;
-    vec2 projected = observedPlane(p, depth);
+    vec2 projected = observedPlane(p, p.z);
     vec2 uv = vec2(0.51, 0.50) + projected * vec2(0.64, 0.48);
     vec3 faint = mix(vec3(0.18, 0.065, 0.19), vec3(0.57, 0.21, 0.35), knots);
     vec3 color = mix(faint, vec3(1.0, 0.57, 0.30), clamp(tight * (0.35 + knots), 0.0, 0.91));
-    vec3 image = observe(uv, 0.35, color);
+    vec3 image = observeVolume(p, uv, 0.35, color);
     float imageSignal = smoothstep(0.025, 0.56, max(image.r, max(image.g, image.b)));
-    vec2 edge = min(uv, 1.0 - uv);
-    float face = mapped ? smoothstep(0.40, 0.98, abs(view.z)) * smoothstep(0.0, 0.10, min(edge.x, edge.y)) : 0.0;
-    gas *= mix(1.0, 0.34 + 2.0 * imageSignal, face);
-    return vec4(mix(color, image * 1.62, 0.81 * face), gas * envelope);
+    float photoWeight = mapped ? 1.0 - 0.64 * smoothstep(0.12, 0.75, abs(p.z)) : 0.0;
+    gas *= mix(1.0, 0.34 + 2.0 * imageSignal, photoWeight);
+    return vec4(mix(color, image * 1.62, 0.81), gas * envelope);
   }
 `;

@@ -16,6 +16,7 @@ import { useSurfaceMap } from '../three/shared/use-surface-map';
 import { updatePointDetail } from '../three/maps/map-detail';
 import { GalacticLabelLayer, GalacticMarker } from '../three/maps/galactic-marker';
 import { CanvasBoundary } from '../three/shared/canvas-boundary';
+import { ObservationFieldFraming, ObservationViewReset } from '../three/shared/observation-view-reset';
 import { KeyboardOrbitControls } from '../three/shared/keyboard-orbit';
 import { OortCloudModel } from '../three/planetary-systems/oort-cloud';
 import { AU_PER_KPC, DAYS_PER_YEAR, KM_PER_KPC, LIGHT_YEARS_PER_KPC } from '@/constants/space/units';
@@ -55,6 +56,7 @@ type GalaxySceneProps = {
   onZoomOut: (handoff: ZoomHandoff) => void;
   groupEntry?: ZoomHandoff;
   blackHoleView: boolean;
+  observationViewRevision: number;
   showCenterPolarization: boolean;
   centerEntry?: ZoomHandoff;
   onCenterZoom: (close: boolean, entry: ZoomHandoff) => void;
@@ -527,7 +529,7 @@ function Scene({
       camera.position.set(...groupEntry.direction).multiplyScalar(groupEntry.distanceAu / AU_PER_KPC);
     } else {
       orbit.target.set(0, 0, 0);
-      camera.position.copy(close ? CENTER_CAMERA : MAP_CAMERA).multiplyScalar(Math.max(1, ((close ? 0.55 : 0.85) * height) / Math.max(width, 1)));
+      camera.position.copy(close ? CENTER_CAMERA : MAP_CAMERA).multiplyScalar(close ? 1 : Math.max(1, (0.85 * height) / Math.max(width, 1)));
     }
     orbit.update();
   }, [
@@ -681,6 +683,12 @@ export default function GalaxyScene(props: GalaxySceneProps) {
     <CanvasBoundary>
       <Canvas camera={CAMERA_OPTIONS} dpr={[1, 1.5]} role="group" aria-label={t('canvas.milkyWayBlackHole')}>
         <KeyboardOrbitControls />
+        {props.blackHoleView && milkyWay.center.observationMaps && (
+          <>
+            <ObservationFieldFraming />
+            <ObservationViewReset revision={props.observationViewRevision} referencePosition={CENTER_CAMERA} />
+          </>
+        )}
         <GalacticLabelLayer>
           <Scene {...props} />
         </GalacticLabelLayer>

@@ -5,13 +5,13 @@ import { OrbitControls, Stars } from '@react-three/drei';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useMemo, useRef, type ComponentRef, type RefObject } from 'react';
 import { AdditiveBlending, Color, MathUtils, type Group, type ShaderMaterial } from 'three';
-import type { FeaturedObject } from '@/constants/space';
+import type { FeaturedObject, ObservationFeature } from '@/constants/space';
 import { DAYS_PER_YEAR, KM_PER_LIGHT_YEAR } from '@/constants/space/units';
 import { AccretionModel } from '../three/black-holes/accretion-model';
 import { CygnusBinary } from '../three/black-holes/cygnus-binary';
 import { CrabPulsarWind } from '../three/nebulae/crab-pulsar-wind';
 import { CanvasBoundary } from '../three/shared/canvas-boundary';
-import { ObservationViewReset } from '../three/shared/observation-view-reset';
+import { ObservationFieldFraming, ObservationViewReset } from '../three/shared/observation-view-reset';
 import { KeyboardOrbitControls } from '../three/shared/keyboard-orbit';
 import { zoomedOut } from '../utils/zoom';
 import { surfaceVertex, supergiantFragment } from '../three/shared/shaders';
@@ -225,15 +225,17 @@ function nebulaParticles(object: FeaturedObject) {
   return { positions: new Float32Array(positions), colors: new Float32Array(colors), sizes: new Float32Array(sizes), expansionMask: new Float32Array(expansionMask) };
 }
 
-function Scene({ object, reportDistance, simulationDaysRef, accretionPlaybackTime, paused, daysPerSecond, highlightFilaments, onLeave }: Props) {
+function Scene({ object, reportDistance, simulationDaysRef, accretionPlaybackTime, paused, daysPerSecond, observationFeature, onLeave }: Props) {
   const pleiades = object.clusterModel === 'pleiades';
   const globular = object.kind === 'globular-cluster';
   const scale = object.kind === 'pillars' || object.kind === 'supernova-remnant' ? 1 : object.extentLightYears / 6;
   const backgroundScale = Math.max(1, scale);
   const image = object.observationImage;
+  const unresolvedPulsar = object.kind === 'pulsar' && !!image;
   const southernRing = image?.shape === 'southern-ring';
-  const centralRadius =
-    object.kind === 'planetary-nebula' && !southernRing && image?.shape !== 'butterfly'
+  const centralRadius = unresolvedPulsar
+    ? object.extentLightYears * 0.008
+    : object.kind === 'planetary-nebula' && !southernRing && image?.shape !== 'butterfly'
       ? scale * 0.047
       : image?.shape === 'ejecta'
         ? 0.036
@@ -271,7 +273,7 @@ function Scene({ object, reportDistance, simulationDaysRef, accretionPlaybackTim
           texture={texture}
           radius={object.extentLightYears * (image.shape === 'crab' ? 0.71 : OBSERVATION_VIEW.radius)}
           shape={image.shape}
-          filamentPosition={highlightFilaments ? image.annotations?.find(({ feature }) => feature === 'filaments')?.position : undefined}
+          annotation={image.annotations?.find(({ feature }) => feature === observationFeature)}
           paused={paused}
           daysPerSecond={daysPerSecond}
         />
@@ -330,7 +332,7 @@ function Scene({ object, reportDistance, simulationDaysRef, accretionPlaybackTim
             <sphereGeometry args={[centralRadius, 16, 12]} />
             <meshBasicMaterial color={image?.shape === 'light-echo' ? '#ffbf79' : '#f7fcff'} />
           </mesh>
-          <StellarGlow radius={centralRadius} color={image?.shape === 'light-echo' ? '#ff9d60' : '#a4d8ff'} strength={0.65} />
+          <StellarGlow radius={centralRadius} color={image?.shape === 'light-echo' ? '#ff9d60' : '#a4d8ff'} strength={0.65} paused={paused} />
         </>
       )}
       <OrbitControls
@@ -358,7 +360,7 @@ type Props = {
   object: FeaturedObject;
   reportDistance: ReportDistanceScale;
   observationViewRevision: number;
-  highlightFilaments: boolean;
+  observationFeature?: ObservationFeature;
   simulationDaysRef: RefObject<number>;
   accretionPlaybackTime: RefObject<number>;
   daysPerSecond: number;
@@ -473,7 +475,7 @@ export default function FeaturedObjectScene(props: Props) {
   const { t, catalogText } = useLanguage();
   const { object } = props;
   const blackHole = object.kind === 'black-hole';
-  const stellar = object.kind === 'pulsar' || object.kind === 'neutron-star' || object.kind === 'magnetar' || object.kind === 'supergiant';
+  const stellar = (object.kind === 'pulsar' && !object.observationImage) || object.kind === 'neutron-star' || object.kind === 'magnetar' || object.kind === 'supergiant';
   const distance = object.extentLightYears * (object.observationImage?.shape === 'hourglass' ? 2.15 : OBSERVATION_VIEW.distance);
   return (
     <CanvasBoundary>
@@ -494,6 +496,7 @@ export default function FeaturedObjectScene(props: Props) {
         aria-label={t('canvas.namedObjectModel', [catalogText(object.name)])}
       >
         <KeyboardOrbitControls />
+        {(object.observationImage || object.accretionDisk?.observationMap || object.kind === 'x-ray-binary') && <ObservationFieldFraming />}
         <ObservationViewReset revision={props.observationViewRevision} />
         {blackHole ? (
           <AccretionModel object={{ color: object.color, visibleJet: true, accretionDisk: object.accretionDisk }} onExit={props.onLeave} time={props.accretionPlaybackTime} />

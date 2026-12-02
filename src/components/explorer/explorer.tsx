@@ -4,7 +4,7 @@ import { useLanguage } from '@/i18n/language';
 import { withLocale, withoutLocale } from '@/i18n/routing';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { galaxyAssociations, milkyWay, superclusters, systems, type ClusterLayer, type Galaxy, type StarSystem } from '@/constants/space';
+import { galaxyAssociations, milkyWay, superclusters, systems, type ClusterLayer, type ObservationFeature, type Galaxy, type StarSystem } from '@/constants/space';
 import { SITE_NAME_KEY } from '@/constants/site';
 import { AU_PER_KPC } from '@/constants/space/units';
 import { BodyTooltip } from '../details';
@@ -95,8 +95,16 @@ export function Explorer() {
   const [showSuperclusterFlows, setShowSuperclusterFlows] = useState(false);
   const [clusterLayer, setClusterLayer] = useState<ClusterLayer>('galaxies');
   const [spaceEntry, setSpaceEntry] = useState<ZoomHandoff>();
-  const [filamentObjectId, setFilamentObjectId] = useState<string>();
-  const highlightFilaments = featuredObject !== undefined && filamentObjectId === featuredObject.id;
+  const [surveyCount, setSurveyCount] = useState<{ id: string; count: number }>();
+  const onSurveyVisible = useCallback((id: string, count: number) => {
+    setSurveyCount((current) => (current?.id === id && current.count === count ? current : { id, count }));
+  }, []);
+  const [observationSelection, setObservationSelection] = useState<{ id: string; feature: ObservationFeature }>();
+  const observationObject = distantObject ?? featuredObject;
+  const observationFeature = observationObject?.id === observationSelection?.id ? observationSelection?.feature : undefined;
+  const toggleObservationFeature = (feature: ObservationFeature) => {
+    if (observationObject) setObservationSelection(observationFeature === feature ? undefined : { id: observationObject.id, feature });
+  };
   const [observationViewRevision, setObservationViewRevision] = useState(0);
   const resetObservationView = useCallback(() => setObservationViewRevision((revision) => revision + 1), []);
   const [recenter, setRecenter] = useState(0);
@@ -186,7 +194,7 @@ export function Explorer() {
       setWheelView(null);
       setCenterZoom(null);
       setSpaceEntry(entry);
-      setFilamentObjectId(undefined);
+      setObservationSelection(undefined);
       setShowCounterjet(false);
       setClusterLayer('galaxies');
       const current = new URL(window.location.href);
@@ -271,7 +279,8 @@ export function Explorer() {
   const featuredObjectId = featuredObject?.id;
   const featuredReturnDistanceAu = featuredObject ? featuredOverviewDistanceKpc(featuredObject) * AU_PER_KPC : 0;
   const leaveFeaturedObject = (direction: ZoomHandoff['direction']) => {
-    if (featuredObjectId) navigateSpace(galaxyFocusPath(activeGalaxy.id, featuredObjectId), { direction, distanceAu: featuredReturnDistanceAu });
+    if (featuredObject?.parentObjectId) selectFeaturedObject(featuredObject.parentObjectId);
+    else if (featuredObjectId) navigateSpace(galaxyFocusPath(activeGalaxy.id, featuredObjectId), { direction, distanceAu: featuredReturnDistanceAu });
   };
   const selectSystem = useCallback((id: string) => navigateTo(null, null, id), [navigateTo]);
   const selectNeighborhoodSystem = useCallback(
@@ -307,10 +316,12 @@ export function Explorer() {
             <UniverseScene
               key={`${distantObject ? `object:${distantObject.id}` : `map:${pathname}:${association?.id ?? ''}:${focus ?? ''}`}:${recenter}`}
               object={distantObject}
+              observationFeature={observationFeature}
               observationViewRevision={observationViewRevision}
               region={region}
               association={association}
               onSelectCluster={enterAssociation}
+              onSurveyVisible={onSurveyVisible}
               onStepIn={zoomInCosmic}
               onStepOut={zoomOutCosmic}
               showCounterjet={showCounterjet}
@@ -328,7 +339,7 @@ export function Explorer() {
             <FeaturedObjectScene
               key={`${featuredObject.id}:${recenter}`}
               object={featuredObject}
-              highlightFilaments={highlightFilaments}
+              observationFeature={observationFeature}
               observationViewRevision={observationViewRevision}
               reportDistance={reportDistance}
               simulationDaysRef={simulationDaysRef}
@@ -380,6 +391,7 @@ export function Explorer() {
               groupEntry={spaceEntry}
               target={view.focusGalacticCenter ? milkyWay.center.id : target}
               blackHoleView={view.focusBlackHole}
+              observationViewRevision={observationViewRevision}
               showCenterPolarization={showCenterPolarization}
               centerEntry={centerZoom?.entry}
               onCenterZoom={zoomGalacticCenter}
@@ -394,6 +406,7 @@ export function Explorer() {
           ) : (
             <SystemScene
               key={system.id}
+              observationViewRevision={observationViewRevision}
               reportDistance={reportDistance}
               system={system}
               entry={externalGalaxy ? spaceEntry : wheelView?.entry}
@@ -506,6 +519,7 @@ export function Explorer() {
           <div id={infoId} className={styles.infoPanel} data-default={infoPreference === undefined || undefined} hidden={!infoOpen}>
             <DetailsPanel
               view={view}
+              visibleSurveyCount={surveyCount?.id === association?.id ? surveyCount?.count : undefined}
               nav={nav}
               scale={scale}
               recenter={recenter}
@@ -520,8 +534,9 @@ export function Explorer() {
                 onPolarizationChange: setShowCenterPolarization,
               }}
               onResetObservationView={resetObservationView}
-              highlightFilaments={highlightFilaments}
-              onToggleFilaments={() => setFilamentObjectId(highlightFilaments ? undefined : featuredObject?.id)}
+              onSelectFeaturedObject={selectFeaturedObject}
+              observationFeature={observationFeature}
+              onSelectObservationFeature={toggleObservationFeature}
               onClose={closeInfo}
               onNavigate={navigateTo}
               onSelectCluster={enterAssociation}

@@ -31,9 +31,8 @@ export const jewelBugDensity = /* glsl */ `
     float gas = inner + hydrogen + halo + jets;
     vec3 gasColor = (inner * vec3(0.41, 0.75, 0.92) + hydrogen * vec3(0.88, 0.26, 0.53)
       + halo * vec3(0.08, 0.33, 0.67) + jets * vec3(0.14, 0.56, 0.76)) / max(gas, 0.0001);
-    vec3 photo = observe(vec2(0.50, 0.50) + vec2(0.32, 0.44) * p.xy, 0.4, gasColor);
-    float face = smoothstep(0.38, 0.97, abs(normalize(localEye).z));
-    gasColor = mix(gasColor, photo * 1.55, mapped ? 0.57 * face : 0.0);
+    vec3 photo = observeVolume(p, vec2(0.50, 0.50) + vec2(0.32, 0.44) * p.xy, 0.4, gasColor);
+    gasColor = mix(gasColor, photo * 1.55, mapped ? 0.57 : 0.0);
     return vec4(gasColor, gas * (1.0 - smoothstep(0.93, 1.04, extent)));
   }
 `;

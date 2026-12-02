@@ -165,7 +165,7 @@ export const crabNebula: FeaturedObject = {
   id: 'crab-nebula',
   name: message('catalog.featured-objects.crab-nebula.name'),
   designation: 'M1 · NGC 1952',
-  aliases: ['Crab Pulsar', '게 펄서', 'PSR B0531+21', 'crab-pulsar'],
+  aliases: ['Crab Nebula'],
   description: message('catalog.featured-objects.crab-nebula.description'),
   kind: 'supernova-remnant',
   observationStatus: 'observed',
@@ -309,6 +309,54 @@ export const ngc346: FeaturedObject = {
     { label: 'NASA, ESA, CSA, STScI, A. Pagan (STScI) · CC BY 4.0', href: 'https://esawebb.org/images/weic2301a/' },
     { label: 'ESA/Webb · NGC 346 star formation', href: 'https://esawebb.org/news/sciann23003/' },
   ],
+};
+
+export const ngc602: FeaturedObject = {
+  id: 'ngc-602',
+  name: 'NGC 602',
+  designation: message('catalog.featured-objects.ngc-602.designation'),
+  aliases: ['NGC602', 'SMC N90', '소마젤란은하 젊은 성단'],
+  description: message('catalog.featured-objects.ngc-602.description'),
+  kind: 'star-forming-region',
+  galaxyId: 'small-magellanic-cloud',
+  observationStatus: 'observed',
+  distanceLightYears: 200_000,
+  rightAscension: 22.34833,
+  declination: -73.56099,
+  extentLightYears: 169,
+  color: '#d9a49d',
+  embeddedCluster: [
+    [-0.2, 0.11, 0.15],
+    [0.14, 0.05, -0.1],
+    [-0.07, -0.12, 0.22],
+    [0.23, 0.21, 0.08],
+    [0.02, 0.33, -0.23],
+    [-0.32, -0.08, -0.14],
+    [0.36, -0.14, 0.18],
+  ],
+  observationImage: { file: '/textures/nebulae/star-forming/ngc-602/webb.webp', shape: 'star-forming-cavity' },
+  sources: [
+    { label: 'ESA/Webb, NASA & CSA, P. Zeidler, E. Sabbi, A. Nota, M. Zamani · NIRCam and MIRI', href: 'https://esawebb.org/images/weic2425a/' },
+    { label: 'ESA/Webb · Brown dwarf candidates', href: 'https://esawebb.org/news/weic2425/' },
+  ],
+};
+
+export const n79: FeaturedObject = {
+  id: 'n79',
+  name: 'N79',
+  designation: message('catalog.featured-objects.n79.designation'),
+  aliases: ['N 79', 'N79 South', 'LMC N79', 'H72.97−69.39', 'H72.97-69.39'],
+  description: message('catalog.featured-objects.n79.description'),
+  kind: 'star-forming-region',
+  galaxyId: 'large-magellanic-cloud',
+  observationStatus: 'observed',
+  distanceLightYears: 160_000,
+  rightAscension: 72.99008,
+  declination: -69.39473,
+  extentLightYears: 114,
+  color: '#efac82',
+  observationImage: { file: '/textures/nebulae/star-forming/n79/webb.webp', shape: 'embedded-stellar-nursery' },
+  sources: [{ label: 'ESA/Webb, NASA & CSA, O. Nayak, M. Meixner · Webb MIRI', href: 'https://esawebb.org/images/potm2401a/' }],
 };
 
 export const hh30: FeaturedObject = {

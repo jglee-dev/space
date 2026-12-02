@@ -11,9 +11,8 @@ export const windBubbleDensity = /* glsl */ `
     float gas = envelope * bank * smoothstep(0.48, 0.76, clouds) * smoothstep(0.50, 0.76, radius) * 2.3;
     float mass = (shell + gas) * envelope;
     vec3 color = (shell * vec3(0.18, 0.67, 0.76) + gas * vec3(0.77, 0.32, 0.19)) / max(shell + gas, 0.0001);
-    vec3 photo = observe(0.5 + p.xy * vec2(0.42, 0.45), 0.32, color);
-    float face = smoothstep(0.30, 0.94, abs(normalize(localEye).z));
-    return vec4(mix(color, photo * 1.35, mapped ? 0.58 * face : 0.0), mass);
+    vec3 photo = observeVolume(p, 0.5 + p.xy * vec2(0.42, 0.45), 0.32, color);
+    return vec4(mix(color, photo * 1.35, mapped ? 0.58 : 0.0), mass);
   }
 `;
 
@@ -32,8 +31,7 @@ export const oxygenRemnantDensity = /* glsl */ `
     float mass = shock + knots + belt;
     vec3 color = (shock * vec3(0.61, 0.12, 0.12) + knots * mix(vec3(0.10, 0.57, 0.29), vec3(0.17, 0.46, 0.92), strands)
       + belt * vec3(0.68, 0.47, 0.19)) / max(mass, 0.0001);
-    vec3 photo = observe(0.5 + p.xy * 0.49, 0.30, color);
-    float face = smoothstep(0.32, 0.95, abs(normalize(localEye).z));
-    return vec4(mix(color, photo * 1.47, mapped ? 0.60 * face : 0.0), mass);
+    vec3 photo = observeVolume(p, 0.5 + p.xy * 0.49, 0.30, color);
+    return vec4(mix(color, photo * 1.47, mapped ? 0.60 : 0.0), mass);
   }
 `;

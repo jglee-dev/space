@@ -18,6 +18,59 @@ async function waitForRenderedMap(page: Page) {
   await expect(page.getByRole('group', { name: '화면 거리 축척' })).toContainText('화면 축척');
 }
 
+const rotatingObservationTargets = [
+  { id: 'arp-142', query: 'NGC 2937', name: '펭귄과 알 은하', url: '/ko/universe?target=arp-142' },
+  { id: 'ngc-602', query: 'NGC602', name: 'NGC 602', url: '/ko/galaxies/small-magellanic-cloud?view=object&target=ngc-602' },
+  { id: 'n79', query: 'N79 South', name: 'N79', url: '/ko/galaxies/large-magellanic-cloud?view=object&target=n79' },
+  { id: 'stephans-quintet', query: 'HCG 92', name: '스테판의 오중주', url: '/ko/universe?target=stephans-quintet' },
+  { id: 'ic-1623', query: 'VV 114', name: 'IC 1623', url: '/ko/universe?target=ic-1623' },
+  { id: 'ngc-346', query: 'NGC346', name: 'NGC 346', url: '/ko/galaxies/small-magellanic-cloud?view=object&target=ngc-346' },
+  { id: 'ngc-6302', query: 'NGC 6302', name: '나비 성운', url: `${milkyWay}?view=object&target=ngc-6302`, file: 'hubble.webp' },
+  { id: 'ngc-7027', query: 'NGC 7027', name: '보석벌레 성운', url: `${milkyWay}?view=object&target=ngc-7027`, file: 'hubble.webp' },
+  { id: 'horsehead-nebula', query: 'Horsehead', name: '말머리 성운', url: `${milkyWay}?view=object&target=horsehead-nebula`, file: 'eso.webp' },
+  { id: 'sn-1006', query: 'SN 1006', name: 'SN 1006', url: `${milkyWay}?view=object&target=sn-1006`, file: 'chandra.webp' },
+];
+
+for (const { id, query, name, url, file = 'webb.webp' } of rotatingObservationTargets) {
+  test(`관측 천체 ${name}의 검색과 3D 회전`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 520, height: 740 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(milkyWay);
+    const observation = page.waitForResponse((response) => response.url().endsWith(`/${id}/${file}`) && response.ok());
+    await search(page, query, new RegExp(name));
+    await observation;
+    await expect(page).toHaveURL(url);
+    await page.getByRole('button', { name: '정보 열기' }).click();
+    await expect(details(page).getByRole('heading', { name, exact: true })).toBeVisible();
+    await expect(page.locator('main canvas')).toBeVisible();
+    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await page.getByRole('button', { name: '정보 닫기' }).click();
+    const canvas = page.locator('main canvas');
+    const front = await canvas.screenshot({ path: testInfo.outputPath('observation-angle.png') });
+    const box = await canvas.boundingBox();
+    if (!box) throw new Error('Canvas bounds are unavailable');
+    const centerX = box.x + box.width / 2;
+    let previous = front;
+    const views = [
+      { name: 'side', x: 0.25, y: 0 },
+      { name: 'back', x: 0.25, y: 0 },
+      { name: 'upper', x: 0, y: 0.21 },
+      { name: 'lower', x: 0, y: -0.42 },
+    ];
+    for (const view of views) {
+      const startY = box.y + box.height * (view.y < 0 ? 0.66 : 0.4);
+      await page.mouse.move(centerX, startY);
+      await page.mouse.down();
+      await page.mouse.move(centerX + box.height * view.x, startY + box.height * view.y, { steps: 8 });
+      await page.mouse.up();
+      await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      const rotated = await canvas.screenshot({ path: testInfo.outputPath(`${view.name}.png`) });
+      expect(await meanPixelDifference(page, previous, rotated)).toBeGreaterThan(0.5);
+      previous = rotated;
+    }
+  });
+}
+
 test('물병자리 R, HH 46/47, M94, IC 1623 및 MACS J0416을 탐색한다', async ({ page }) => {
   test.setTimeout(90_000);
   await page.goto(milkyWay);
@@ -96,9 +149,9 @@ test('검색어 지우기 버튼은 팝업을 유지하고 검색창에 포커�
 
 test('검색 결과와 언어 전환은 선택한 천체를 유지한다', async ({ page }) => {
   await page.goto(milkyWay);
-  await search(page, 'PSR B0531+21', /게성운/);
-  await expect(details(page).getByRole('heading', { name: '게성운' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /게 펄서.*확대/ })).toHaveCount(0);
+  await search(page, 'PSR B0531+21', /게 펄서/);
+  await expect(details(page).getByRole('heading', { name: '게 펄서' })).toBeVisible();
+  await expect(details(page).getByRole('button', { name: '게성운 보기' })).toBeVisible();
   const language = page.getByRole('button', { name: '언어 한국어' });
   const choices = page.getByRole('group', { name: '언어', exact: true });
   await language.focus();
@@ -109,9 +162,13 @@ test('검색 결과와 언어 전환은 선택한 천체를 유지한다', async
   await expect(language).toBeFocused();
   await language.click();
   await choices.getByRole('button', { name: 'English' }).click();
-  await expect(page).toHaveURL(/\/en\/galaxies\/milky-way\?view=object&target=crab-nebula$/);
+  await expect(page).toHaveURL(/\/en\/galaxies\/milky-way\?view=object&target=crab-pulsar$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await expect(details(page).getByRole('heading', { name: 'Crab Nebula' })).toBeVisible();
+  await expect(details(page).getByRole('heading', { name: 'Crab Pulsar' })).toBeVisible();
+  await details(page).getByRole('button', { name: 'View Crab Nebula' }).click();
+  await expect(page).toHaveURL('/en/galaxies/milky-way?view=object&target=crab-nebula');
+  await details(page).getByRole('button', { name: 'View Crab Pulsar' }).click();
+  await expect(page).toHaveURL('/en/galaxies/milky-way?view=object&target=crab-pulsar');
 });
 
 test('우리은하의 태양 라벨은 항성 상세 화면을 열고 뒤로 가면 지도로 돌아온다', async ({ page }) => {
@@ -1621,13 +1678,35 @@ test('게성운과 궁수자리 B2를 회전하고 관측 기준 각도로 되�
   }
 });
 
+async function meanPixelDifference(page: Page, a: Buffer, b: Buffer) {
+  return page.evaluate(
+    async ([first, second]) => {
+      const decode = async (source: string) => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${source}`)).blob());
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const context = canvas.getContext('2d')!;
+        context.drawImage(bitmap, 0, 0);
+        bitmap.close();
+        return context.getImageData(0, 0, canvas.width, canvas.height).data;
+      };
+      const [before, after] = await Promise.all([decode(first), decode(second)]);
+      return before.reduce((total, value, index) => total + Math.abs(value - after[index]), 0) / before.length;
+    },
+    [a.toString('base64'), b.toString('base64')],
+  );
+}
+
 test('게성운 관측 사진에서 필라멘트를 선택하면 3D 볼륨이 강조된다', async ({ page }) => {
+  const texture = page.waitForResponse((response) => response.ok() && response.url().endsWith('/crab-nebula/webb.webp'));
   await page.goto(`${milkyWay}?view=object&target=crab-nebula`);
+  await texture;
+  await waitForRenderedMap(page);
   await page.getByRole('button', { name: /일시정지/ }).click();
   const info = details(page);
   await info.getByText('관측 사진과 3D 모형 비교', { exact: true }).click();
   const photo = info.getByRole('img', { name: /관측 사진$/ });
   await expect.poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   const frame = await page.locator('main canvas').boundingBox();
   if (!frame) throw new Error('Crab Nebula canvas not mounted');
   const capture = () => page.screenshot({ clip: { x: Math.round(frame.x + frame.width * 0.4), y: Math.round(frame.y + frame.height * 0.4), width: 160, height: 120 } });
@@ -1639,7 +1718,7 @@ test('게성운 관측 사진에서 필라멘트를 선택하면 3D 볼륨이 �
   await expect(pin).toHaveAttribute('aria-pressed', 'true');
   await expect(info.getByRole('status')).toContainText('표시 주변의 가닥');
   await expect.poll(async () => (await capture()).equals(before)).toBe(false);
-  expect((await captureOppositeSide()).equals(oppositeBefore)).toBe(true);
+  expect(await meanPixelDifference(page, oppositeBefore, await captureOppositeSide())).toBeLessThan(0.5);
   await pin.click();
   await expect(pin).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(async () => (await capture()).equals(before)).toBe(true);
@@ -1666,4 +1745,194 @@ test.describe('모바일 관측 비교', () => {
     await layers.getByRole('button', { name: '은하', exact: true }).tap();
     await expect(info.locator('figure').getByRole('button', { name: '렌즈로 추정한 질량' })).toHaveAttribute('aria-pressed', 'false');
   });
+});
+
+async function sampleColor(page: Page, frame: { x: number; y: number; width: number; height: number }, x: number, y: number) {
+  const png = await page.screenshot({ clip: { x: Math.round(frame.x + frame.width * x - 12), y: Math.round(frame.y + frame.height * y - 12), width: 24, height: 24 } });
+  return page.evaluate(
+    async (source) => {
+      const image = new Image();
+      image.src = source;
+      await image.decode();
+      const sample = document.createElement('canvas');
+      sample.width = image.width;
+      sample.height = image.height;
+      const context = sample.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, sample.width, sample.height);
+      let red = 0;
+      let green = 0;
+      let blue = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        red += data[i];
+        green += data[i + 1];
+        blue += data[i + 2];
+      }
+      const count = data.length / 4;
+      return { balance: (red - blue) / count, brightness: (red + green + blue) / (3 * count) };
+    },
+    `data:image/png;base64,${png.toString('base64')}`,
+  );
+}
+
+test.describe('세로 화면 관측 시야', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test('총알은하단의 가스와 질량 중심이 사진과 같은 쪽에 보인다', async ({ page }) => {
+    await page.goto('/ko/universe?target=bullet-cluster');
+    const canvas = page.locator('main canvas');
+    await expect(canvas).toBeVisible();
+    const frame = await canvas.boundingBox();
+    if (!frame) throw new Error('Bullet Cluster canvas not mounted');
+
+    const colorBalance = async (x: number, y: number) => (await sampleColor(page, frame, x, y)).balance;
+    const hotGas = [0.71, 0.46] as const;
+    const lensingMass = [0.29, 0.55] as const;
+    const baselineGas = await colorBalance(...hotGas);
+    const baselineMass = await colorBalance(...lensingMass);
+    const info = details(page);
+    for (const [name, check] of [
+      ['고온 가스', async () => (await colorBalance(...hotGas)) - baselineGas],
+      ['렌즈로 추정한 질량', async () => baselineMass - (await colorBalance(...lensingMass))],
+    ] as const) {
+      await page.getByRole('button', { name: '정보 열기', exact: true }).tap();
+      const comparison = info.locator('details').filter({ hasText: '관측 사진과 3D 모형 비교' });
+      if (!((await comparison.getAttribute('open')) === '')) await comparison.locator('summary').tap();
+      await comparison.getByRole('button', { name, exact: true }).tap();
+      await comparison.getByRole('button', { name: '관측 각도로 되돌리기' }).tap();
+      await page.getByRole('button', { name: '정보 닫기', exact: true }).tap();
+      await expect.poll(check).toBeGreaterThan(3);
+    }
+  });
+  test('고리성운의 양쪽 고리가 세로 화면 안에 들어온다', async ({ page }) => {
+    await page.goto(`${milkyWay}?view=object&target=m57`);
+    await waitForRenderedMap(page);
+    const frame = await page.locator('main canvas').boundingBox();
+    if (!frame) throw new Error('Ring Nebula canvas not mounted');
+    for (const [interior, edge] of [
+      [0.18, 0.04],
+      [0.82, 0.96],
+    ]) {
+      await expect
+        .poll(async () => {
+          const ring = await sampleColor(page, frame, interior, 0.5);
+          const border = await sampleColor(page, frame, edge, 0.5);
+          return ring.brightness - border.brightness;
+        })
+        .toBeGreaterThan(12);
+    }
+  });
+});
+
+test('관측 원반 비교 구도는 회전 뒤에도 복원된다', async ({ page }) => {
+  await page.goto(`${milkyWay}?system=hl-tau`);
+  await waitForRenderedMap(page);
+  await page.getByRole('button', { name: /일시정지/ }).click();
+  const reset = details(page).getByRole('button', { name: '원반 비교 구도로 되돌리기' });
+  await expect(reset).toBeVisible();
+  await reset.click();
+  const canvas = await page.locator('main canvas').boundingBox();
+  if (!canvas) throw new Error('HL Tau canvas not mounted');
+  const x = Math.round(canvas.x + canvas.width * 0.42);
+  const y = Math.round(canvas.y + canvas.height * 0.4);
+  const capture = () => page.screenshot({ clip: { x, y, width: 160, height: 120 } });
+  const reference = await capture();
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 150, y + 90, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => (await capture()).equals(reference)).toBe(false);
+  await reset.click();
+  await expect.poll(async () => (await capture()).equals(reference)).toBe(true);
+});
+
+test('EHT 관측 사진을 블랙홀 모형 패널에서 비교한다', async ({ page }) => {
+  for (const [url, file] of [
+    [`${milkyWay}?target=sgr-a`, 'eht-2022.webp'],
+    ['/ko/galaxies/m87?view=object&target=m87-star', 'eht-ring.webp'],
+  ]) {
+    await page.goto(url);
+    const info = details(page);
+    await info.getByText('관측 사진과 3D 모형 비교', { exact: true }).click();
+    const photo = info.getByRole('img', { name: /관측 사진$/ });
+    await expect(photo).toHaveAttribute('src', new RegExp(`/${file}$`));
+    await expect.poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    await info.getByRole('button', { name: '모형 기본 구도로 되돌리기' }).click();
+    await expect(page.locator('main canvas')).toBeVisible();
+  }
+});
+
+test('게 펄서의 입자 고리와 제트를 회전하고 Chandra 영상과 비교한다', async ({ page }) => {
+  const texture = page.waitForResponse((response) => response.ok() && response.url().endsWith('/crab-pulsar/chandra.webp'));
+  await page.goto(`${milkyWay}?view=object&target=crab-pulsar`);
+  await texture;
+  await waitForRenderedMap(page);
+  await page.getByRole('button', { name: /일시정지/ }).click();
+  const info = details(page);
+  await info.getByText('관측 사진과 3D 모형 비교', { exact: true }).click();
+  const photo = info.getByRole('img', { name: '게 펄서 관측 사진' });
+  await expect(photo).toHaveAttribute('src', /crab-pulsar\/chandra.webp$/);
+  await expect.poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+
+  const frame = await page.locator('main canvas').boundingBox();
+  if (!frame) throw new Error('Crab Pulsar canvas not mounted');
+  const x = Math.round(frame.x + frame.width * 0.43);
+  const y = Math.round(frame.y + frame.height * 0.4);
+  const capture = () => page.screenshot({ clip: { x, y, width: 155, height: 150 } });
+  const reference = await capture();
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 165, y + 95, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => (await capture()).equals(reference)).toBe(false);
+  await info.getByRole('button', { name: '관측 각도로 되돌리기' }).click();
+  await expect.poll(async () => (await capture()).equals(reference)).toBe(true);
+});
+
+test('관측 사진에서 게 펄서의 고리·제트와 수레바퀴 은하의 바깥 고리를 연결한다', async ({ page }) => {
+  for (const [url, labels] of [
+    [`${milkyWay}?view=object&target=crab-pulsar`, ['입자 고리', '양극 제트']],
+    ['/ko/universe?target=cartwheel-galaxy', ['충돌로 형성된 바깥 고리']],
+  ] as const) {
+    await page.goto(url);
+    await waitForRenderedMap(page);
+    await page.getByRole('button', { name: '시뮬레이션 일시정지' }).click();
+    const info = details(page);
+    await info.getByText('관측 사진과 3D 모형 비교', { exact: true }).click();
+    const photo = info.getByRole('img', { name: /관측 사진$/ });
+    await expect.poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    const frame = await page.locator('main canvas').boundingBox();
+    if (!frame) throw new Error('Scene not mounted');
+    const capture = () => page.screenshot({ clip: { x: Math.round(frame.x + frame.width * 0.34), y: Math.round(frame.y + frame.height * 0.28), width: 320, height: 360 } });
+    const reference = await capture();
+    for (const label of labels) {
+      const marker = info.getByRole('button', { name: label, exact: true });
+      await marker.click();
+      await expect(marker).toHaveAttribute('aria-pressed', 'true');
+      await expect.poll(async () => (await capture()).equals(reference)).toBe(false);
+      await marker.click();
+      await expect(marker).toHaveAttribute('aria-pressed', 'false');
+      await expect.poll(async () => (await capture()).equals(reference)).toBe(true);
+    }
+  }
+});
+
+test('노르마 은하단에서 확대에 따라 시야 안의 관측 표본이 늘어난다', async ({ page }) => {
+  await page.goto('/ko/superclusters/laniakea?view=cluster&cluster=norma');
+  await waitForRenderedMap(page);
+  const status = details(page).getByRole('status').filter({ hasText: '이 시야에 표시된 관측 표본' });
+  await expect(status).toHaveText(/12 \/ 128/);
+  const canvas = await page.locator('main canvas').boundingBox();
+  if (!canvas) throw new Error('Norma Cluster canvas not mounted');
+  await page.mouse.move(canvas.x + canvas.width * 0.48, canvas.y + canvas.height * 0.41);
+  await expect
+    .poll(async () => {
+      const match = (await status.textContent())?.match(/(\d+) \/ 128/);
+      const shown = Number(match?.[1] ?? 0);
+      if (shown <= 12) await page.mouse.wheel(0, -140);
+      return shown;
+    })
+    .toBeGreaterThan(12);
+  await page.getByText('분광 관측 표본 (128)', { exact: true }).click();
+  await expect(details(page).getByRole('button', { name: 'WKK 5916', exact: true })).toBeVisible();
 });

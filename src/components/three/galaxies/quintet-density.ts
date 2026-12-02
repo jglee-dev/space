@@ -24,16 +24,9 @@ export const quintetDensity = /* glsl */ `
     float shock = galaxyLayer(p, vec3(0.34, 0.123, -0.01), vec3(0.18, 0.41, 0.09), -0.28);
     float tail = galaxyLayer(p, vec3(-0.29, 0.51, -0.19), vec3(0.35, 0.33, 0.10), 0.48);
     float dust = (shock + tail * 0.65) * (0.42 + 0.58 * floorDust);
-    // Project the reverse mosaic along the rear sightline to keep bright
-    // knots sharp across the depth of the model.
     vec2 uv = webbProjection(p, p.z);
-    if (localEye.z < 0.0) {
-      float rearDepth = p.z / min(localEye.z, -1.0);
-      vec2 projected = (p.xy - localEye.xy * rearDepth) / (1.0 - rearDepth);
-      uv = vec2(0.50) + projected * vec2(0.48, 0.47);
-    }
     vec3 reference = vec3(0.63, 0.46, 0.39);
-    vec3 image = observe(uv, 0.0, reference);
+    vec3 image = observeVolume(p, uv, 0.42, reference);
     float signal = smoothstep(0.022, 0.55, max(image.r, max(image.g, image.b)));
     float stellarDensity = stars * (0.65 + 18.0 * signal);
     float dustDensity = dust * (0.12 + 5.6 * signal);
@@ -101,13 +94,16 @@ export const quintetDensity = /* glsl */ `
   }
 
   vec4 density(vec3 p) {
-    float imageWeight = mapped ? smoothstep(0.47, 0.985, abs(normalize(localEye).z)) : 0.0;
-    if (imageWeight >= 1.0) return observedQuintet(p);
     vec4 model = modeledQuintet(p);
-    if (imageWeight > 0.0) {
-      vec4 observed = observedQuintet(p);
-      model = mix(model, vec4(observed.rgb * observed.a, observed.a), imageWeight);
-    }
-    return vec4(model.rgb / max(model.a, 0.0001), model.a);
+    if (model.a < 0.002) return vec4(0.0);
+    vec3 color = model.rgb / model.a;
+    if (!mapped) return vec4(color, model.a);
+
+    // Give the tilted galaxy disks and tidal streams a single density field.
+    // The observed mosaic contributes color where there is modeled material.
+    vec4 observed = observedQuintet(p);
+    float photoWeight = 0.67 * smoothstep(0.09, 1.8, observed.a);
+    float detail = clamp(observed.a / (0.18 + model.a), 0.0, 2.0);
+    return vec4(mix(color, observed.rgb, photoWeight), model.a * mix(1.0, 0.55 + 0.60 * detail, photoWeight));
   }
 `;

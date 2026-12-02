@@ -176,7 +176,9 @@ export const cartwheelDensity = /* glsl */ `
       : rim * (11.0 + 11.0 * grain) + 11.0 * inner + 5.0 * fallbackSpokes;
     vec3 color = mapped ? mix(base * 0.30, image * 1.55, 0.89) : base;
     color = mix(color, vec3(0.77, 0.47, 0.30), 0.37 * bulge);
-    return vec4(color, (thinDisk * disk + 10.0 * bulge) * edge);
+    float highlighted = selectedCollisionRing ? rim * thinDisk : 0.0;
+    color = mix(color, vec3(1.0, 0.67, 0.39), highlighted * 0.74);
+    return vec4(color, (thinDisk * disk + 10.0 * bulge + highlighted * 21.0) * edge);
   }
 `;
 

@@ -1,7 +1,7 @@
 import type { CatalogText } from '@/i18n/messages';
 
 export type BodyKind = 'star' | 'planet' | 'dwarf-planet' | 'small-body' | 'moon' | 'spacecraft';
-export type ObservationFeature = 'filaments' | 'gas' | 'mass';
+export type ObservationFeature = 'filaments' | 'gas' | 'mass' | 'wind-rings' | 'polar-jets' | 'collision-ring';
 export type ObservationAnnotation = { feature: ObservationFeature; position: readonly [number, number] };
 
 export type ClusterLayer = 'galaxies' | 'gas' | 'mass';
@@ -60,6 +60,8 @@ export type Body = {
   rings?: readonly Ring[];
   ringMap?: { file: string; inner: number; outer: number };
   shapeModel?: string;
+  /** Display exposure multiplier for embedded materials in an observed GLB. */
+  shapeModelExposure?: number;
   /** shapeModel 좌표의 axis 를 늘 target(같은 계에서 먼저 나오는 천체 id)으로 향하게 한다 — 예: 망원경 차양막은 태양, 탐사선 고이득 안테나는 지구. 있으면 자전 대신 이 방향을 따른다. */
   shapeModelPointing?: { axis: readonly [number, number, number]; target: string };
   /** hidden 은 대기에 가려진 지도라 초점일 때 버튼으로만 켠다. */
@@ -285,6 +287,7 @@ export type FeaturedObject = {
       | 'cats-eye'
       | 'debris-disk'
       | 'vela-wind'
+      | 'crab-pulsar-wind'
       | 'butterfly'
       | 'horsehead'
       | 'wolf-rayet-ejecta'
@@ -292,6 +295,8 @@ export type FeaturedObject = {
       | 'helix'
       | 'sn-1006-shell'
       | 'ngc-346-ridges'
+      | 'star-forming-cavity'
+      | 'embedded-stellar-nursery'
       | 'jewel-bug'
       | 'wind-bubble'
       | 'oxygen-remnant'
@@ -367,7 +372,7 @@ export type ObservableUniverse = {
 };
 
 /** 원거리 은하의 관측 영상 기반 3D 볼륨 — shape 가 밀도 모형과 카메라 구도를, note 가 정보 패널 설명을 정한다. */
-export type DistantVolumeModel = { file: string; shape: 'cartwheel' | 'quintet' | 'merger'; note?: CatalogText };
+export type DistantVolumeModel = { file: string; shape: 'cartwheel' | 'quintet' | 'merger' | 'tidal-pair'; note?: CatalogText; annotations?: readonly ObservationAnnotation[] };
 
 type DistantObjectFields = {
   id: string;

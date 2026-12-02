@@ -22,8 +22,8 @@ export const symbioticOutflowDensity = /* glsl */ `
     vec3 stellar = mix(vec3(1.0, 0.49, 0.25), vec3(0.66, 0.84, 1.0), blueCore / max(core, 0.001));
     color = mix(color, stellar, smoothstep(0.16, 1.4, core));
     vec2 uv = 0.5 + vec2(p.y * 0.43, -p.x * 0.46);
-    vec3 photo = observe(uv, 0.31, color);
-    return vec4(mix(color, photo * 1.65, mapped ? 0.35 * abs(normalize(localEye).z) : 0.0), mass);
+    vec3 photo = observeVolume(p, uv, 0.31, color);
+    return vec4(mix(color, photo * 1.65, mapped ? 0.35 : 0.0), mass);
   }
 `;
 
@@ -46,7 +46,7 @@ export const protostarBowsDensity = /* glsl */ `
       * exp(-3.2 * dot(p, p)) * (0.28 + 0.40 * smoothstep(0.0, 0.5, radius));
     vec3 color = mix(vec3(0.72, 0.29, 0.15), vec3(0.23, 0.54, 0.80), smoothstep(0.1, 0.75, radius));
     color = mix(color, vec3(1.0, 0.87, 0.63), smoothstep(0.1, 1.9, core + beam * bows));
-    vec3 photo = observe(0.5 + p.xy * vec2(0.46, 0.40), 0.35, color);
-    return vec4(mix(color, photo * 1.2, mapped ? 0.55 * abs(normalize(localEye).z) : 0.0), (cavity + beam * bows + core + cloud) * fade);
+    vec3 photo = observeVolume(p, 0.5 + p.xy * vec2(0.46, 0.40), 0.35, color);
+    return vec4(mix(color, photo * 1.2, mapped ? 0.55 : 0.0), (cavity + beam * bows + core + cloud) * fade);
   }
 `;

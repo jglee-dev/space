@@ -23,14 +23,14 @@ const members = pandoraMembers.map(([id, ra, dec, major, minor, theta]) => {
     summary: '',
     distanceKpc: 0,
     sources: [],
-    modelRadiusKpc: MathUtils.clamp(major * 1680, 0.09, 0.32),
+    modelRadiusKpc: MathUtils.clamp(major * 1680, 0.14, 0.36),
     morphology: 'compact-elliptical',
     color: ['#efc698', '#e2c7ac', '#dad6ec', '#f2d3b5'][id % 4],
   };
   return {
     galaxy,
     position: positionFor(ra, dec, depth),
-    opacity: MathUtils.lerp(1, 0.24, edge),
+    opacity: MathUtils.lerp(1, 0.55, edge),
     rotation: MathUtils.degToRad(theta) + Math.PI / 2,
     axis: major > 0 ? MathUtils.clamp(minor / major, 0.46, 1) : 0.78,
   };
@@ -40,8 +40,8 @@ const arcs = pandoraArcs.map(([id, ra, dec, major, minor, theta]) => ({
   id,
   position: positionFor(ra, dec, -1.05),
   rotation: MathUtils.degToRad(theta),
-  length: MathUtils.clamp(major * 4300, 0.23, 0.72),
-  width: MathUtils.clamp(minor * 3100, 0.095, 0.18),
+  length: MathUtils.clamp(major * 4600, 0.28, 0.77),
+  width: MathUtils.clamp(minor * 3500, 0.115, 0.22),
 }));
 
 const macsPosition = (ra: number, dec: number, depth: number): [number, number, number] => [(64.038 - ra) * 180, (dec + 24.067) * 197, depth];
@@ -92,13 +92,14 @@ const arcVertex = /* glsl */ `
 
 const arcFragment = /* glsl */ `
   varying vec2 point;
+  uniform float arcOpacity;
   void main() {
     float center = 0.50 * (point.x * point.x - 0.36);
     float ridge = (point.y - center) / 0.18;
     float taper = (1.0 - smoothstep(0.27, 1.0, abs(point.x))) * (1.0 - smoothstep(0.60, 1.0, abs(point.y)));
     float knots = 0.64 + 0.36 * pow(0.5 + 0.5 * cos(point.x * 21.0), 3.0);
     float brightness = (0.76 * exp(-ridge * ridge) + 0.22 * exp(-0.21 * ridge * ridge)) * taper * knots;
-    gl_FragColor = vec4(mix(vec3(0.25, 0.49, 0.79), vec3(0.92, 0.77, 0.63), smoothstep(-0.4, 0.8, point.x)), brightness * 0.81);
+    gl_FragColor = vec4(mix(vec3(0.25, 0.49, 0.79), vec3(0.92, 0.77, 0.63), smoothstep(-0.4, 0.8, point.x)), brightness * arcOpacity);
     #include <colorspace_fragment>
   }
 `;
@@ -115,6 +116,8 @@ const haloFragment = /* glsl */ `
     #include <colorspace_fragment>
   }
 `;
+
+const arcUniforms = { pandora: { arcOpacity: { value: 0.97 } }, 'macs-j0416': { arcOpacity: { value: 0.81 } } };
 
 export function SurveyCluster({ profile }: { profile: 'pandora' | 'macs-j0416' }) {
   const [selected, setSelected] = useState<string>();
@@ -138,7 +141,7 @@ export function SurveyCluster({ profile }: { profile: 'pandora' | 'macs-j0416' }
       {lensedImages.map(({ id, position, rotation, length, width }) => (
         <mesh key={id} position={position} rotation-z={rotation} scale={[length, width, 1]} raycast={() => {}}>
           <planeGeometry args={[1, 1, 12, 1]} />
-          <shaderMaterial vertexShader={arcVertex} fragmentShader={arcFragment} side={DoubleSide} transparent depthWrite={false} blending={AdditiveBlending} />
+          <shaderMaterial vertexShader={arcVertex} fragmentShader={arcFragment} uniforms={arcUniforms[profile]} side={DoubleSide} transparent depthWrite={false} blending={AdditiveBlending} />
         </mesh>
       ))}
     </GalacticLabelLayer>

@@ -39,8 +39,8 @@ export const lightEchoDensity = /* glsl */ `
       smoothstep(0.0, 0.13, progress) * (1.0 - smoothstep(0.77, 1.0, progress));
     vec3 base = mix(vec3(0.11, 0.23, 0.38), vec3(0.88, 0.39, 0.18), smoothstep(0.28, 0.72, structure));
     vec2 projected = observedPlane(p, p.z);
-    vec3 image = observe(vec2(0.56, 0.56) + projected * vec2(0.45, 0.43), 0.7, base);
-    float imageWeight = mapped ? 0.51 * smoothstep(0.35, 0.98, normalize(localEye).z) : 0.0;
+    vec3 image = observeVolume(p, vec2(0.56, 0.56) + projected * vec2(0.45, 0.43), 0.7, base);
+    float imageWeight = mapped ? 0.51 : 0.0;
     vec3 color = mix(base, min(image * 1.75, vec3(0.73)), imageWeight);
     return vec4(color * (0.62 + 0.61 * pulse + 0.21 * detail), dust * (2.35 + (9.0 + 8.0 * sheet) * pulse));
   }

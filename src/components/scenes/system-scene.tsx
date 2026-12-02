@@ -25,6 +25,7 @@ import { STELLAR_WIND_RADIUS } from '../three/stellar/stellar-wind-density';
 import { StellarGlow } from '../three/stellar/stellar-glow';
 import { useSurfaceMap } from '../three/shared/use-surface-map';
 import { CanvasBoundary } from '../three/shared/canvas-boundary';
+import { ObservationFieldFraming, ObservationViewReset } from '../three/shared/observation-view-reset';
 import { KeyboardOrbitControls } from '../three/shared/keyboard-orbit';
 import { systemHandoffDistanceAu, oortRadius, zoomLayers, type ZoomHandoff, type ZoomScale, zoomedOut } from '../utils/zoom';
 
@@ -48,6 +49,7 @@ export type SceneProps = {
   recenter: number;
   onSelect: (target: Target) => void;
   onScaleChange: (scale: ZoomScale) => void;
+  observationViewRevision: number;
   reportDistance: ReportDistanceScale;
   entry?: ZoomHandoff;
   onZoomOut?: (handoff: ZoomHandoff) => void;
@@ -655,7 +657,7 @@ function Scene({
                           )
                         }
                       >
-                        <ObservedBodyModel file={body.shapeModel} radius={body.displayRadius} />
+                        <ObservedBodyModel file={body.shapeModel} radius={body.displayRadius} exposure={body.shapeModelExposure} />
                       </Suspense>
                     </group>
                   ) : body.kind === 'spacecraft' ? null : (
@@ -753,6 +755,12 @@ export default function SystemScene(props: SceneProps) {
   const labels = useRef<Record<string, HTMLButtonElement | null>>({});
   const [showHiddenSurface, setShowHiddenSurface] = useState(false);
   const farOverview = useMemo(() => distantDistance(props.system), [props.system]);
+  const hasDiskObservation = !!(props.system.observation && props.system.protoplanetaryDisk);
+  const referencePosition = useMemo(() => {
+    if (!hasDiskObservation) return undefined;
+    const direction = props.system.initialView ? new Vector3(...props.system.initialView).normalize() : INITIAL_VIEW.clone();
+    return direction.multiplyScalar(focusDistance(props.system, null, null, farOverview));
+  }, [farOverview, hasDiskObservation, props.system]);
   const [initialCamera] = useState(() => {
     const radius = props.entry
       ? (props.system.oortCloud ? props.entry.distanceAu : Math.min(props.entry.distanceAu, systemHandoffDistanceAu(props.system, farOverview) * 0.85)) * UNITS_PER_AU
@@ -770,6 +778,12 @@ export default function SystemScene(props: SceneProps) {
       <div className={styles.systemCanvas} role="group" aria-label={t('canvas.interactiveModel', [catalogText(props.system.name)])}>
         <Canvas camera={initialCamera} dpr={[1, 1.5]}>
           <KeyboardOrbitControls />
+          {!props.target && hasDiskObservation && (
+            <>
+              <ObservationFieldFraming />
+              <ObservationViewReset revision={props.observationViewRevision} referencePosition={referencePosition} />
+            </>
+          )}
           <Scene {...props} farOverview={farOverview} showHiddenSurface={showHiddenSurface} labels={labels} />
         </Canvas>
         {showLabels && props.system.home && props.target && (

@@ -1,4 +1,4 @@
-import type { ClusterLayer } from '@/constants/space';
+import type { ClusterLayer, ObservationFeature } from '@/constants/space';
 import {
   BlackHoleDetails,
   BodyDetails,
@@ -21,13 +21,15 @@ import type { ExplorerViewState, RecordedView, SystemNavigation } from './view-s
 /** 지금 보는 화면에 맞는 정보 패널 내용. */
 export function DetailsPanel({
   view,
+  visibleSurveyCount,
   nav,
   scale,
   recenter,
   layers,
   onResetObservationView,
-  highlightFilaments,
-  onToggleFilaments,
+  onSelectFeaturedObject,
+  observationFeature,
+  onSelectObservationFeature,
   onClose,
   onNavigate,
   onSelectCluster,
@@ -35,6 +37,7 @@ export function DetailsPanel({
   eventClock,
 }: {
   view: ExplorerViewState;
+  visibleSurveyCount?: number;
   nav: SystemNavigation;
   scale: ZoomScale;
   recenter: number;
@@ -49,8 +52,9 @@ export function DetailsPanel({
     onPolarizationChange: (show: boolean) => void;
   };
   onResetObservationView: () => void;
-  highlightFilaments: boolean;
-  onToggleFilaments: () => void;
+  onSelectFeaturedObject: (id: string) => void;
+  observationFeature?: ObservationFeature;
+  onSelectObservationFeature: (feature: ObservationFeature) => void;
   onClose: () => void;
   onNavigate: (next: Target, nextOverview?: RecordedView) => void;
   onSelectCluster: (id: string) => void;
@@ -82,6 +86,7 @@ export function DetailsPanel({
       <SuperclusterDetails
         region={region}
         association={association}
+        visibleSurveyCount={visibleSurveyCount}
         onSelectCluster={onSelectCluster}
         onSelectGalaxy={onSelectGalaxy}
         showFlows={layers.showFlows}
@@ -92,6 +97,8 @@ export function DetailsPanel({
     return (
       <UniverseDetails
         object={distantObject}
+        observationFeature={observationFeature}
+        onSelectObservationFeature={onSelectObservationFeature}
         onResetObservationView={onResetObservationView}
         showCounterjet={layers.showCounterjet}
         onCounterjetChange={layers.onCounterjetChange}
@@ -100,15 +107,32 @@ export function DetailsPanel({
       />
     );
   if (featuredObject)
-    return <FeaturedObjectDetails object={featuredObject} onResetObservationView={onResetObservationView} highlightFilaments={highlightFilaments} onToggleFilaments={onToggleFilaments} />;
+    return (
+      <FeaturedObjectDetails
+        object={featuredObject}
+        onSelectRelated={onSelectFeaturedObject}
+        onResetObservationView={onResetObservationView}
+        observationFeature={observationFeature}
+        onSelectObservationFeature={onSelectObservationFeature}
+      />
+    );
   if (groupView) return <LocalGroupDetails focus={activeGalaxy} />;
   if (extraView) return <GalaxySummaryDetails galaxy={activeGalaxy} />;
   if (neighborhoodView) return <NeighborhoodDetails />;
-  if (focusBlackHole) return <BlackHoleDetails key={recenter} onClose={onClose} showPolarization={layers.showPolarization} onPolarizationChange={layers.onPolarizationChange} />;
+  if (focusBlackHole)
+    return (
+      <BlackHoleDetails
+        key={recenter}
+        onClose={onClose}
+        onResetObservationView={onResetObservationView}
+        showPolarization={layers.showPolarization}
+        onPolarizationChange={layers.onPolarizationChange}
+      />
+    );
   if (body && !oortView && (galaxyView || target !== null)) return <BodyDetails key={`${body.id}:${recenter}`} system={system} body={body} onSelect={onNavigate} onClose={onClose} />;
   if (galaxyView) return <GalaxyDetails systems={galaxySystems} />;
   if (oortView && cloud) return <OortCloudDetails cloud={cloud} />;
   if ((scale === 'outer' || scale === 'distant') && outerRegion)
     return <OuterRegionDetails system={system} distant={scale === 'distant'} onToggle={() => onNavigate(null, scale === 'distant' ? 'outer' : 'distant')} />;
-  return <SystemDetails system={system} onSelect={onNavigate} eventClock={eventClock} />;
+  return <SystemDetails system={system} onSelect={onNavigate} eventClock={eventClock} onResetObservationView={onResetObservationView} />;
 }

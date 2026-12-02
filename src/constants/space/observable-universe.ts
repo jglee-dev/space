@@ -114,6 +114,24 @@ export const distantObjects: readonly DistantObject[] = [
     ],
   },
   {
+    id: 'arp-142',
+    kind: 'galaxy-merger',
+    observationStatus: 'observed',
+    name: message('catalog.observable-universe.arp-142.name'),
+    aliases: ['Arp142', 'Penguin and the Egg', 'Penguin Galaxy', 'Egg Galaxy', 'NGC 2936', 'NGC 2937'],
+    redshift: 0.02407,
+    rightAscension: 144.4293,
+    declination: 2.7567,
+    color: '#dcb8a0',
+    observationModel: { file: '/textures/galaxies/arp-142/webb.webp', shape: 'tidal-pair', note: message('catalog.observable-universe.arp-142.model') },
+    summary: message('catalog.observable-universe.arp-142.summary'),
+    sources: [
+      { label: 'NASA, ESA, CSA, STScI · Webb NIRCam and MIRI', href: 'https://esawebb.org/images/weic2420a/' },
+      { label: 'NASA Webb · 3D visualization', href: 'https://science.nasa.gov/asset/webb/arp-142-visualization/' },
+      { label: 'SIMBAD · NGC 2936 redshift', href: 'https://simbad.cds.unistra.fr/simbad/sim-id?Ident=NGC2936' },
+    ],
+  },
+  {
     id: 'cartwheel-galaxy',
     observationScale: { lightYears: 150_000, spanInModelRadii: 2 * 0.91 * 0.95, reference: 'ring' },
     kind: 'ring-galaxy',
@@ -124,7 +142,12 @@ export const distantObjects: readonly DistantObject[] = [
     rightAscension: 9.44295,
     declination: -33.71286,
     color: '#ffc075',
-    observationModel: { file: '/textures/galaxies/cartwheel-galaxy/webb.webp', shape: 'cartwheel', note: message('details.webbRingGalaxyModel') },
+    observationModel: {
+      file: '/textures/galaxies/cartwheel-galaxy/webb.webp',
+      shape: 'cartwheel',
+      note: message('details.webbRingGalaxyModel'),
+      annotations: [{ feature: 'collision-ring', position: [0.72, 0.71] }],
+    },
     summary: message('catalog.observable-universe.cartwheel-galaxy.summary'),
     sources: [
       { label: 'NASA, ESA, CSA, STScI · CC BY 4.0', href: 'https://esawebb.org/images/weic2211a/' },

@@ -18,9 +18,8 @@ export const helixDensity = /* glsl */ `
     float core = exp(-5.6 * (dot(inner.xy, inner.xy) + 2.9 * inner.z * inner.z)) * 0.68;
     float gas = strands + halo + core;
     vec3 color = (vec3(0.70, 0.20, 0.076) * strands + vec3(0.59, 0.17, 0.071) * halo + vec3(0.064, 0.55, 0.64) * core) / max(gas, 0.0001);
-    vec3 photo = observe(0.5 + 0.48 * p.xy, 0.35, color);
-    float view = smoothstep(0.36, 0.97, abs(normalize(localEye).z));
-    color = mix(color, photo * 1.5, mapped ? 0.58 * view : 0.0);
+    vec3 photo = observeVolume(p, 0.5 + 0.48 * p.xy, 0.35, color);
+    color = mix(color, photo * 1.5, mapped ? 0.58 : 0.0);
     return vec4(color, gas * (1.0 - smoothstep(0.85, 1.0, extent)));
   }
 `;
@@ -44,8 +43,7 @@ export const sn1006ShellDensity = /* glsl */ `
     vec3 rim = mix(vec3(0.47, 0.25, 0.64), vec3(0.26, 0.47, 1.0), cap);
     vec3 interior = mix(vec3(0.56, 0.10, 0.10), vec3(0.87, 0.34, 0.14), texture);
     vec3 color = (rim * shock + interior * ejecta) / max(gas, 0.0001);
-    vec3 photo = observe(0.5 + p.xy * 0.49, 0.4, color);
-    float view = smoothstep(0.35, 0.96, abs(normalize(localEye).z));
-    return vec4(mix(color, photo * 1.5, mapped ? view * 0.49 : 0.0), gas);
+    vec3 photo = observeVolume(p, 0.5 + p.xy * 0.49, 0.4, color);
+    return vec4(mix(color, photo * 1.5, mapped ? 0.49 : 0.0), gas);
   }
 `;

@@ -5,6 +5,8 @@ import { KM_PER_AU, SOLAR_LUMINOSITY_W, SOLAR_RADIUS_KM, SOLAR_TEMPERATURE_K } f
 const SOURCE = { label: message('catalog.m31-eclipsing-binary.source.source.vilardell-et-al-eclipsing-binary-observations-and'), href: 'https://doi.org/10.1051/0004-6361/200913299' };
 const PRIMARY_MASS = 21.7;
 const SECONDARY_MASS = 15.4;
+const INCLINATION = 69.9;
+const INCLINATION_RADIANS = (INCLINATION * Math.PI) / 180;
 const SEPARATION_KM = 22.6 * SOLAR_RADIUS_KM;
 
 function component(id: string, name: CatalogText, mass: number, companionMass: number, radiusSolar: number, temperatureK: number, phase: number): Body {
@@ -32,7 +34,7 @@ function component(id: string, name: CatalogText, mass: number, companionMass: n
     orbit: {
       axisAu: (SEPARATION_KM / KM_PER_AU) * (companionMass / (PRIMARY_MASS + SECONDARY_MASS)),
       eccentricity: 0,
-      inclination: 69.9,
+      inclination: INCLINATION,
       ascendingNode: 0,
       perihelionLongitude: phase,
       meanLongitude: phase + 90,
@@ -49,7 +51,8 @@ export const m31EclipsingBinary: StarSystem = {
   galaxyId: 'andromeda',
   // 하늘에서의 중심 상대 위치를 원반 지도에 투영한 표식(시선 방향 깊이 미반영).
   galaxyMarkerKpc: [-4.96, 0, 2.95],
-  initialView: [0, 1, 0.0001],
+  // Start perpendicular to the orbital plane so either component remains visible at conjunction.
+  initialView: [0, Math.cos(INCLINATION_RADIANS), Math.sin(INCLINATION_RADIANS)],
   overviewDistance: 4.6,
   overviewLabel: message('catalog.m31-eclipsing-binary.m31v-j00443610-4129194.overviewLabel'),
   summary: message('catalog.m31-eclipsing-binary.m31v-j00443610-4129194.summary'),

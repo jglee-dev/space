@@ -1086,21 +1086,21 @@
   }
 }
 
+.observationReset {
+  margin-top: 8px;
+  padding: 5px 9px;
+  border: 1px solid #55505b;
+  border-radius: 6px;
+  background: #24202b;
+  color: #f5e6d4;
+  cursor: pointer;
+}
+
 .observationComparison {
   margin: 10px 0;
 
   summary {
     color: #ffd195;
-    cursor: pointer;
-  }
-
-  button {
-    margin-top: 8px;
-    padding: 5px 9px;
-    border: 1px solid #55505b;
-    border-radius: 6px;
-    background: #24202b;
-    color: #f5e6d4;
     cursor: pointer;
   }
 

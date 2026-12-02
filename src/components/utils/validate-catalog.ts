@@ -92,6 +92,9 @@ function checkRelationships() {
           `${location}: trajectory needs 2+ finite samples in time order`,
         );
       }
+      if (body.shapeModelExposure !== undefined) {
+        requireValue(body.shapeModel && Number.isFinite(body.shapeModelExposure) && body.shapeModelExposure > 0, `${location}: shapeModelExposure needs a model and a positive exposure`);
+      }
       if (body.shapeModelPointing) {
         const { axis, target } = body.shapeModelPointing;
         // 장면은 bodies 순서대로 위치를 갱신하므로 겨눌 천체가 먼저 나와야 한다.
@@ -111,12 +114,20 @@ function checkRelationships() {
     if (object.observationImage?.annotations) {
       const { annotations, shape } = object.observationImage;
       checkObservationAnnotations(object.id, annotations);
-      requireValue(shape === 'crab' && annotations.every(({ feature }) => feature === 'filaments'), `${object.id}: unsupported volume annotation`);
+      requireValue(
+        annotations.every(({ feature }) => (shape === 'crab' && feature === 'filaments') || (shape === 'crab-pulsar-wind' && (feature === 'wind-rings' || feature === 'polar-jets'))),
+        `${object.id}: unsupported volume annotation`,
+      );
     }
     checkReference(`${object.id}.galaxyId`, object.galaxyId, galaxyIds);
     checkReference(`${object.id}.parentObjectId`, object.parentObjectId, objectIds);
   }
   for (const object of distantObjects) {
+    if ('observationModel' in object && object.observationModel.annotations) {
+      const { annotations, shape } = object.observationModel;
+      checkObservationAnnotations(object.id, annotations);
+      requireValue(shape === 'cartwheel' && annotations.every(({ feature }) => feature === 'collision-ring'), `${object.id}: unsupported distant volume annotation`);
+    }
     if (!object.comparisonImage) continue;
     const { annotations } = object.comparisonImage;
     checkObservationAnnotations(object.id, annotations);
