@@ -178,19 +178,46 @@ test('우리은하의 태양 라벨은 항성 상세 화면을 열고 뒤로 가
 
   const canvas = await page.locator('main canvas').boundingBox();
   if (!canvas) throw new Error('Milky Way canvas not mounted');
-  // Project the Sun in the map's default 45-degree camera. Its label has no screen offset.
+  // Project the Sun in the map's default 45-degree camera.
   const camera = new PerspectiveCamera(45, canvas.width / canvas.height);
   camera.position.set(0, 36, 28);
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld();
   const sun = new Vector3(8 * Math.cos(0.36), 0, 8 * Math.sin(0.36)).project(camera);
-  await page.mouse.click(canvas.x + ((sun.x + 1) * canvas.width) / 2, canvas.y + ((1 - sun.y) * canvas.height) / 2);
+  const x = canvas.x + ((sun.x + 1) * canvas.width) / 2;
+  const y = canvas.y + ((1 - sun.y) * canvas.height) / 2;
+  await page.mouse.click(x, y - 32);
 
   await expect(page).toHaveURL(/\/ko\/galaxies\/milky-way\?system=solar&target=sun$/);
   await expect(details(page).getByRole('heading', { name: '태양', exact: true })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/ko\/galaxies\/milky-way\?view=galaxy$/);
   await expect(details(page).getByRole('heading', { name: '우리은하', exact: true })).toBeVisible();
+  await page.reload();
+  await waitForRenderedMap(page);
+  const labels = page.getByRole('button', { name: '천체 라벨', exact: true });
+  await labels.click();
+  await expect(labels).toHaveAttribute('aria-pressed', 'false');
+  await page.mouse.click(x, y);
+  await expect(page).toHaveURL(/\/ko\/galaxies\/milky-way\?system=solar&target=sun$/);
+});
+
+test('바너드별과 에리다누스자리 엡실론의 우리은하 근접 화면에 라벨을 그린다', async ({ page }, testInfo) => {
+  const labels = page.getByRole('button', { name: '천체 라벨', exact: true });
+  for (const [system, target] of [
+    ['barnard-star', 'barnard'],
+    ['epsilon-eridani', 'epsilon-eridani-star'],
+  ]) {
+    await page.goto(`${milkyWay}?system=${system}&target=${target}&view=galaxy`);
+    await waitForRenderedMap(page);
+    const canvas = page.locator('main canvas');
+    const withLabels = await canvas.screenshot({ path: testInfo.outputPath(`${system}.png`) });
+    await labels.click();
+    await expect(labels).toHaveAttribute('aria-pressed', 'false');
+    const withoutLabels = await canvas.screenshot();
+    expect(await meanPixelDifference(page, withLabels, withoutLabels)).toBeGreaterThan(0.05);
+    await labels.click();
+  }
 });
 
 for (const [startPage, delta, scenario] of [

@@ -14,6 +14,7 @@ import { FeaturedObjectPreview } from '../three/maps/featured-object-preview';
 import { galaxyObservationPoints } from '../three/galaxies/galaxy-observation-points';
 import { useSurfaceMap } from '../three/shared/use-surface-map';
 import { updatePointDetail } from '../three/maps/map-detail';
+import { StarSystemPreview } from '../three/maps/star-system-preview';
 import { GalacticLabelLayer, GalacticMarker } from '../three/maps/galactic-marker';
 import { CanvasBoundary } from '../three/shared/canvas-boundary';
 import { ObservationFieldFraming, ObservationViewReset } from '../three/shared/observation-view-reset';
@@ -199,6 +200,7 @@ function GalacticNeighbor({
   selected: boolean;
   onSelect: () => void;
 }) {
+  const screenRadius = useRef(0);
   const path = system.galacticPath;
   const period = path?.periodYears ?? anchorPeriod;
   const color = galacticOrbitColor(system);
@@ -240,7 +242,17 @@ function GalacticNeighbor({
         onPointerOut={() => hover(false)}
       />
       <group ref={group} position={points[0]}>
-        <GalacticMarker name={system.name} priority={selected ? 3 : 0} color={color} onHover={hover} onSelect={onSelect} labelOffset={labelOffset} wideLabelSpacing={wideLabelSpacing} />
+        <StarSystemPreview system={system} screenRadiusRef={screenRadius} onHover={hover} onSelect={onSelect} />
+        <GalacticMarker
+          name={system.name}
+          priority={selected ? 3 : 0}
+          color={color}
+          onHover={hover}
+          onSelect={onSelect}
+          previewRadiusPx={screenRadius}
+          labelOffset={labelOffset}
+          wideLabelSpacing={wideLabelSpacing}
+        />
       </group>
     </>
   );
@@ -313,6 +325,7 @@ function GalacticMap({
   const lodPosition = useMemo(() => new Vector3(), []);
   const orbitLine = useRef<ComponentRef<typeof Line>>(null);
   const hoveredOrbitRef = useRef<string | null>(null);
+  const anchorScreenRadius = useRef(0);
   const anchorColor = galacticOrbitColor(anchor);
   const hoverAnchor = (active: boolean) => {
     if (active) hoveredOrbitRef.current = anchor.id;
@@ -381,7 +394,16 @@ function GalacticMap({
             <OortCloudModel cloud={anchor.oortCloud} opacity={cloudOpacity} />
           </group>
         )}
-        <GalacticMarker name={star.name} priority={!centerFocused && activeSystemId === anchor.id ? 3 : 1} color={anchorColor} onHover={hoverAnchor} onSelect={() => onSelectSystem(anchor)} />
+        <StarSystemPreview system={anchor} overview screenRadiusRef={anchorScreenRadius} onHover={hoverAnchor} onSelect={() => onSelectSystem(anchor)} />
+        <GalacticMarker
+          previewRadiusPx={anchorScreenRadius}
+          labelOffset={0.85}
+          name={star.name}
+          priority={!centerFocused && activeSystemId === anchor.id ? 3 : 1}
+          color={anchorColor}
+          onHover={hoverAnchor}
+          onSelect={() => onSelectSystem(anchor)}
+        />
       </group>
       {neighbors.map((neighbor, index) => (
         <GalacticNeighbor

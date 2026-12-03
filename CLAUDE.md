@@ -29,6 +29,7 @@ pnpm build
   - `explorer/` 탐색기 — `explorer.tsx` 가 상태·화면 사이 이동을 맡아 조립하고, `view-state.ts`(URL → 지금 화면 계산·주소 기록), `scene-loaders.tsx`(장면 dynamic import), `hooks.ts`(정보 패널·재생·축척 막대), `explorer-header.tsx`(찾기·내비게이션), `playback-bar.tsx`(+ `simulation-clock.tsx` 서버 시각·시뮬레이션 시각·날짜 이동, `light-travel.tsx` 빛 이동, `tour.tsx` 둘러보기), `details-panel.tsx` 로 나눈다. 시뮬레이션 시계는 서버 시각(`/api/time`)에서 0일로 출발하고, 계 장면은 `epochDays`(J2000 기준 날수)를 더해 궤도를 지금 날짜에 맞춘다. 속도는 부호가 방향(음수는 역재생), `?date=` 는 그 순간으로 건너뛴다. `details.tsx` 정보 패널·툴팁 내용(`size-comparison.tsx` 크기 비교, `sky-events.tsx` 천문 현상 목록), `language-select.tsx`.
   - 지도에서 같은 영역에 속한 천체를 검색해 상세를 열 때 이전 주소의 `focus`를 갱신한다. 뒤로 가면 지도는 해당 천체를 중심에 두고 라벨에 우선순위를 준다.
   - 상위 천체가 있는 항목도 자체 상세 장면이 열리며, 상세 패널의 연결이나 확대 후 축소로 상위 천체에 돌아갈 수 있다.
+  - 우리은하 지도는 항성계 위치에 카탈로그의 항성·주요 행성으로 구성한 3D 미리보기를 표시한다. 전체 은하 축척에서는 대표 항성계만, 확대하면 인근 항성계도 렌더링한다. 모형 크기와 내부 배치는 식별용이다.
   - 지도 라벨 표시 설정은 `explorer/celestial-labels.ts`의 컨텍스트를 사용한다. DOM 라벨과 WebGL 마커 레이어 모두 이 값을 따른다.
   - `scenes/` — WebGL 장면(`system`·`galaxy`·`neighborhood`·`local-group`·`featured-object`·`universe`), `ssr:false` 로만 로드. 새 장면은 Canvas 안에 `<KeyboardOrbitControls />`(방향키 회전·+/− 확대)를 두고 OrbitControls 에 `makeDefault` 를 준다. 줌 전환(onEnd)의 확대·축소 판정은 `utils/zoom.ts` 의 `zoomedIn`·`zoomedOut` 으로 한다(회전만 해도 생기는 부동소수 오차를 무시).
   - 관측 가능한 우주 지도는 관측 위치에 천체 유형별 입체 모형을 표시하고 화면 크기에 따라 표시량을 조절한다.

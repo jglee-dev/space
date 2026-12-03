@@ -60,6 +60,7 @@ type Marker = {
   distanceLabel: boolean;
   labelOffset: number;
   modelRadius?: number;
+  previewRadiusPx?: RefObject<number>;
   wideLabelSpacing?: RefObject<number>;
   localOpacity?: RefObject<number>;
   guide?: RefObject<Object3D | null>;
@@ -67,6 +68,7 @@ type Marker = {
   onHover?: (hovered: boolean) => void;
   showTexture: () => void;
   bounds: { left: number; right: number; top: number; bottom: number };
+  previewBounds: Marker['bounds'];
 };
 
 const Layer = createContext<RefObject<Set<Marker>> | null>(null);
@@ -82,15 +84,16 @@ function labelWidth(label: string) {
 export function GalacticLabelLayer({ children }: { children: ReactNode }) {
   const showLabels = useContext(CelestialLabels);
   const registry = useRef(new Set<Marker>());
-  const scratch = useRef({ position: new Vector3(), projected: new Vector3(), candidates: [] as Marker[], accepted: [] as Marker[] });
+  const scratch = useRef({ position: new Vector3(), projected: new Vector3(), candidates: [] as Marker[], accepted: [] as Marker[], previews: [] as Marker['bounds'][] });
   useFrame(({ camera, size }) => {
     const markers = registry.current;
     if (!markers.size) return;
     camera.updateMatrixWorld();
     const { width, height } = size;
-    const { position, projected, candidates, accepted } = scratch.current;
+    const { position, projected, candidates, accepted, previews } = scratch.current;
     candidates.length = 0;
     accepted.length = 0;
+    previews.length = 0;
 
     for (const marker of markers) {
       const { sprite, bounds } = marker;
@@ -106,15 +109,28 @@ export function GalacticLabelLayer({ children }: { children: ReactNode }) {
       if (depth <= camera.near || depth > camera.far) continue;
       projected.applyMatrix4(camera.projectionMatrix);
       const centerX = (projected.x + 1) * width * 0.5;
-      const baseOffset = marker.labelOffset * (marker.wideLabelSpacing?.current ?? 1);
+      const anchorY = (1 - projected.y) * height * 0.5;
+      const previewRadius = marker.previewRadiusPx?.current ?? 0;
+      if (previewRadius > 0) {
+        const box = marker.previewBounds;
+        box.left = centerX - previewRadius;
+        box.right = centerX + previewRadius;
+        box.top = anchorY - previewRadius;
+        box.bottom = anchorY + previewRadius;
+        previews.push(box);
+      }
+      const preferredOffset = previewRadius > 0 ? Math.sign(marker.labelOffset || 1) : marker.labelOffset;
+      const baseOffset = preferredOffset * (marker.wideLabelSpacing?.current ?? 1);
       const modelRadiusPx = marker.modelRadius ? (marker.modelRadius * camera.projectionMatrix.elements[5] * height) / (2 * depth) : 0;
-      const offset = modelRadiusPx > 14 ? Math.sign(baseOffset || 1) * Math.max(Math.abs(baseOffset), (modelRadiusPx + 16) / 30) : baseOffset;
-      const centerY = (1 - projected.y) * height * 0.5 - offset * 30;
+      const staticOffset = modelRadiusPx > 14 ? Math.sign(baseOffset || 1) * Math.max(Math.abs(baseOffset), (modelRadiusPx + 16) / 30) : baseOffset;
+      const offset = previewRadius > 0 ? Math.sign(marker.labelOffset || 1) * Math.max(Math.abs(staticOffset), (previewRadius + marker.height / 2 + 6) / 30) : staticOffset;
+      const centerY = anchorY - offset * 30;
       bounds.left = centerX - marker.width * 0.25;
       bounds.right = centerX + marker.width * 0.25;
       bounds.top = centerY - marker.height / 2;
       bounds.bottom = centerY + marker.height / 2;
-      if (bounds.right < 0 || bounds.left > width || bounds.bottom < 0 || bounds.top > height) continue;
+      if (bounds.right < 0 || bounds.left > width) continue;
+      if (previewRadius > 0 ? anchorY + previewRadius < 0 || anchorY - previewRadius > height : bounds.bottom < 0 || bounds.top > height) continue;
 
       const unit = (2 * depth) / (camera.projectionMatrix.elements[5] * Math.max(height, 1));
       sprite.center.y = 0.5 - (offset * 30) / marker.height;
@@ -123,11 +139,35 @@ export function GalacticLabelLayer({ children }: { children: ReactNode }) {
       candidates.push(marker);
     }
 
-    candidates.sort((a, b) => Number(b.distanceLabel) - Number(a.distanceLabel) || b.priority - a.priority || Number(b.hovered) - Number(a.hovered));
+    const hasPreview = (marker: Marker) => (marker.previewRadiusPx?.current ?? 0) > 0;
+    candidates.sort((a, b) => Number(b.distanceLabel) - Number(a.distanceLabel) || Number(hasPreview(b)) - Number(hasPreview(a)) || b.priority - a.priority || Number(b.hovered) - Number(a.hovered));
     const budget = labelBudget(width, height);
     for (const marker of candidates) {
-      if (accepted.length >= budget) break;
-      if (marker.priority < 3 && accepted.some(({ bounds }) => labelsOverlap(bounds, marker.bounds))) continue;
+      const hasModel = hasPreview(marker);
+      if (accepted.length >= budget && !hasModel) continue;
+      const { bounds, sprite } = marker;
+      const overlapsPreview = () => !marker.distanceLabel && previews.some((box) => labelsOverlap(box, bounds));
+      const overlapsLabel = () => (hasModel || marker.priority < 3) && accepted.some((other) => labelsOverlap(other.bounds, bounds));
+      if (overlapsPreview() || (hasModel && (overlapsLabel() || bounds.top < 0 || bounds.bottom > height))) {
+        const originalTop = bounds.top;
+        const originalBottom = bounds.bottom;
+        const direction = sprite.center.y <= 0.5 ? -1 : 1;
+        const step = marker.height + 6;
+        const attempts = hasModel ? 8 : 4;
+        let shift: number | undefined;
+        for (let i = 0; i < attempts; i++) {
+          const delta = (i % 2 === 0 ? direction : -direction) * step * (Math.floor(i / 2) + 1);
+          bounds.top = originalTop + delta;
+          bounds.bottom = originalBottom + delta;
+          if (bounds.top >= 0 && bounds.bottom <= height && !overlapsPreview() && !overlapsLabel()) {
+            shift = delta;
+            break;
+          }
+        }
+        if (shift === undefined) continue;
+        sprite.center.y += shift / marker.height;
+      }
+      if (overlapsLabel()) continue;
       accepted.push(marker);
       marker.showTexture();
       marker.sprite.visible = true;
@@ -152,6 +192,7 @@ export function GalacticMarker({
   localOpacity,
   labelOffset = 0,
   modelRadius,
+  previewRadiusPx,
   wideLabelSpacing,
   priority = 0,
   guide,
@@ -165,6 +206,7 @@ export function GalacticMarker({
   guide?: RefObject<Object3D | null>;
   labelOffset?: number;
   modelRadius?: number;
+  previewRadiusPx?: RefObject<number>;
   wideLabelSpacing?: RefObject<number>;
   priority?: number;
   distanceLabel?: boolean;
@@ -196,9 +238,11 @@ export function GalacticMarker({
       guide,
       labelOffset,
       modelRadius,
+      previewRadiusPx,
       wideLabelSpacing,
       hovered: false,
       bounds: { left: 0, right: 0, top: 0, bottom: 0 },
+      previewBounds: { left: 0, right: 0, top: 0, bottom: 0 },
       onHover: (hovered) => hoverCallback.current?.(hovered),
       showTexture: () => {
         if (texture !== undefined) return;
@@ -216,7 +260,7 @@ export function GalacticMarker({
       material.map = null;
       texture?.dispose();
     };
-  }, [layer, label, color, priority, localOpacity, guide, labelOffset, modelRadius, wideLabelSpacing, distanceLabel]);
+  }, [layer, label, color, priority, localOpacity, guide, labelOffset, modelRadius, previewRadiusPx, wideLabelSpacing, distanceLabel]);
 
   return (
     <sprite
