@@ -30,6 +30,8 @@ pnpm build
   - 지도에서 같은 영역에 속한 천체를 검색해 상세를 열 때 이전 주소의 `focus`를 갱신한다. 뒤로 가면 지도는 해당 천체를 중심에 두고 라벨에 우선순위를 준다.
   - 상위 천체가 있는 항목도 자체 상세 장면이 열리며, 상세 패널의 연결이나 확대 후 축소로 상위 천체에 돌아갈 수 있다.
   - 우리은하 지도는 항성계 위치에 카탈로그의 항성·주요 행성으로 구성한 3D 미리보기를 표시한다. 전체 은하 축척에서는 대표 항성계만, 확대하면 인근 항성계도 렌더링한다. 모형 크기와 내부 배치는 식별용이다.
+  - 우리은하 지도는 화면에서 태양 주변 항성계가 한곳에 모이면 개수를 하나로 묶고, 누르면 이웃 영역을 프레이밍하고 묶인 항성계 목록을 연다. 항성계 탐색 패널은 카탈로그의 3차원 위치로 거리순 목록을 계산하고 태양계와 항성·행성 수 및 궤도 반장축을 공통 AU 축에서 비교한다. 거리 대상을 고르면 지도에 거리선을 표시한다.
+  - 모바일 지도 프레임 실측은 `MEASURE_GALAXY=1 PLAYWRIGHT_CHANNEL=chrome pnpm exec playwright test e2e/galaxy-navigation.spec.ts`로 실행한다. 라벨 켜짐·꺼짐 각 3회 rAF 간격과 라벨 배치 시간을 JSON으로 기록한다. 우리은하 URL에 `profileGalaxy=1`이 있으면 브라우저 Performance API에 `galaxy-label-layout` 시간을 기록한다.
   - 지도 라벨 표시 설정은 `explorer/celestial-labels.ts`의 컨텍스트를 사용한다. DOM 라벨과 WebGL 마커 레이어 모두 이 값을 따른다.
   - `scenes/` — WebGL 장면(`system`·`galaxy`·`neighborhood`·`local-group`·`featured-object`·`universe`), `ssr:false` 로만 로드. 새 장면은 Canvas 안에 `<KeyboardOrbitControls />`(방향키 회전·+/− 확대)를 두고 OrbitControls 에 `makeDefault` 를 준다. 줌 전환(onEnd)의 확대·축소 판정은 `utils/zoom.ts` 의 `zoomedIn`·`zoomedOut` 으로 한다(회전만 해도 생기는 부동소수 오차를 무시).
   - 관측 가능한 우주 지도는 관측 위치에 천체 유형별 입체 모형을 표시하고 화면 크기에 따라 표시량을 조절한다.

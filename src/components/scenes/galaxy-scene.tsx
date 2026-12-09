@@ -3,8 +3,8 @@
 import { useLanguage } from '@/i18n/language';
 import { Line, OrbitControls, Stars } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useLayoutEffect, useMemo, useRef, type ComponentRef, type RefObject } from 'react';
-import { Color, MathUtils, Vector3, type Group, type Points, type ShaderMaterial } from 'three';
+import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import { BufferAttribute, Color, MathUtils, Vector3, type Group, type Points, type ShaderMaterial } from 'three';
 import { featuredObjects, type FeaturedObject, milkyWay, type Body, type StarSystem } from '@/constants/space';
 import { UNITS_PER_AU } from '../utils/orbit';
 import { GalaxyObservationDisk } from '../three/galaxies/galaxy-observation-disk';
@@ -22,7 +22,7 @@ import { KeyboardOrbitControls } from '../three/shared/keyboard-orbit';
 import { OortCloudModel } from '../three/planetary-systems/oort-cloud';
 import { AU_PER_KPC, DAYS_PER_YEAR, KM_PER_KPC, LIGHT_YEARS_PER_KPC } from '@/constants/space/units';
 import { kmPerPixel, type ReportDistanceScale } from '../utils/distance-scale';
-import { galacticOrbitColor, nearbyPositions, neighborhoodOverviewDistance } from '../utils/nearby-positions';
+import { GALAXY_NEIGHBOR_RADIUS_KPC as LOCAL_RADIUS, galacticOrbitColor, nearbyPositions, neighborhoodOverviewDistance, type SystemDistance } from '../utils/nearby-positions';
 import {
   BLACK_HOLE_EXIT_DISTANCE,
   GALACTIC_CENTER_ENTRY_KPC,
@@ -34,11 +34,16 @@ import {
   zoomedIn,
   zoomedOut,
 } from '../utils/zoom';
+import { CelestialLabels } from '../explorer/celestial-labels';
+import toolsStyles from '../explorer/star-system-tools.module.scss';
 import { seededRandom } from '../utils/random';
 
 type GalaxySceneProps = {
   anchor: StarSystem;
   reportDistance: ReportDistanceScale;
+  distancePair?: SystemDistance;
+  onOpenCluster: () => void;
+  profileLabels: boolean;
   system: StarSystem;
   systems: readonly StarSystem[];
   onSelectSystem: (system: StarSystem) => void;
@@ -73,7 +78,6 @@ const PHASE = 0.36;
 const BAR_ANGLE = 0.29;
 const BAR_HALF_LENGTH = 3.8;
 const LIGHT_YEAR_TO_KPC = 1 / LIGHT_YEARS_PER_KPC;
-const LOCAL_RADIUS = 0.0046;
 const OORT_TO_KPC = 1 / (AU_PER_KPC * UNITS_PER_AU);
 
 function solarPosition(target: Vector3, star: Body, years: number) {
@@ -173,6 +177,27 @@ function orbitOpacity(fade: number, hovered: boolean, selected: boolean) {
   return hovered ? Math.max(0.55, 1 - fade) * 0.9 : (1 - fade) * (selected ? 0.28 : 0.14);
 }
 
+function NeighborCluster({ opacityRef, buttonRef }: { opacityRef: RefObject<number>; buttonRef: RefObject<HTMLButtonElement | null> }) {
+  const labels = useContext(CelestialLabels);
+  const group = useRef<Group>(null);
+  const cameraPoint = useMemo(() => new Vector3(), []);
+  useFrame(({ camera, size }) => {
+    if (!group.current || !buttonRef.current) return;
+    group.current.getWorldPosition(cameraPoint).applyMatrix4(camera.matrixWorldInverse);
+    const depth = -cameraPoint.z;
+    const pixels = (LOCAL_RADIUS * camera.projectionMatrix.elements[5] * size.height) / (2 * depth);
+    const grouped = depth > camera.near && depth < camera.far && pixels < (opacityRef.current ? 30 : 24);
+    opacityRef.current = grouped ? 1 : 0;
+    cameraPoint.applyMatrix4(camera.projectionMatrix);
+    buttonRef.current.hidden = !grouped || !labels || Math.abs(cameraPoint.x) > 0.96 || Math.abs(cameraPoint.y) > 0.9;
+    if (!buttonRef.current.hidden) {
+      buttonRef.current.style.left = `${(cameraPoint.x + 1) * 50}%`;
+      buttonRef.current.style.top = `${(1 - cameraPoint.y) * 50}%`;
+    }
+  });
+  return <group ref={group} />;
+}
+
 function GalacticNeighbor({
   system,
   position,
@@ -182,6 +207,7 @@ function GalacticNeighbor({
   wideLabelSpacing,
   years,
   localOpacity,
+  clusterOpacity,
   hoveredOrbitRef,
   dashPhase,
   dashCount,
@@ -194,6 +220,7 @@ function GalacticNeighbor({
   wideLabelSpacing: RefObject<number>;
   years: RefObject<number>;
   localOpacity: RefObject<number>;
+  clusterOpacity: RefObject<number>;
   hoveredOrbitRef: RefObject<string | null>;
   dashPhase: number;
   dashCount: number;
@@ -250,6 +277,7 @@ function GalacticNeighbor({
           onHover={hover}
           onSelect={onSelect}
           previewRadiusPx={screenRadius}
+          localOpacity={position.lengthSq() <= LOCAL_RADIUS ** 2 ? clusterOpacity : undefined}
           labelOffset={labelOffset}
           wideLabelSpacing={wideLabelSpacing}
         />
@@ -285,6 +313,7 @@ function GalacticMap({
   onSelectSystem,
   onSelectObject,
   neighbors,
+  clusterButtonRef,
   years,
   wideLabelSpacing,
   sun,
@@ -298,6 +327,7 @@ function GalacticMap({
   centerFocused: boolean;
   star: Body;
   neighbors: ReturnType<typeof nearbyPositions>;
+  clusterButtonRef: RefObject<HTMLButtonElement | null>;
   years: RefObject<number>;
   wideLabelSpacing: RefObject<number>;
   sun: RefObject<Group | null>;
@@ -331,6 +361,7 @@ function GalacticMap({
     if (active) hoveredOrbitRef.current = anchor.id;
     else if (hoveredOrbitRef.current === anchor.id) hoveredOrbitRef.current = null;
   };
+  const clusterOpacity = useRef(0);
   const approximate = neighbors.filter(({ system }) => !system.galacticPath);
   const uniforms = useMemo(() => ({ pixelRatio: { value: dpr }, layerOpacity: { value: 0 } }), [dpr]);
   useFrame(({ camera, size }) => {
@@ -394,6 +425,7 @@ function GalacticMap({
             <OortCloudModel cloud={anchor.oortCloud} opacity={cloudOpacity} />
           </group>
         )}
+        {!centerFocused && <NeighborCluster opacityRef={clusterOpacity} buttonRef={clusterButtonRef} />}
         <StarSystemPreview system={anchor} overview screenRadiusRef={anchorScreenRadius} onHover={hoverAnchor} onSelect={() => onSelectSystem(anchor)} />
         <GalacticMarker
           previewRadiusPx={anchorScreenRadius}
@@ -416,6 +448,7 @@ function GalacticMap({
           wideLabelSpacing={wideLabelSpacing}
           years={years}
           localOpacity={cloudOpacity}
+          clusterOpacity={clusterOpacity}
           hoveredOrbitRef={hoveredOrbitRef}
           dashPhase={approximate.indexOf(neighbor)}
           dashCount={Math.max(1, approximate.length)}
@@ -453,6 +486,33 @@ function GalacticMap({
   );
 }
 
+function SystemDistanceLine({ pair, start, end }: { pair: SystemDistance; start: Vector3; end: Vector3 }) {
+  const { t, number } = useLanguage();
+  const positions = useRef<BufferAttribute>(null);
+  const label = useRef<Group>(null);
+  const vertices = useMemo(() => new Float32Array(6), []);
+  useFrame(() => {
+    if (!positions.current || !label.current) return;
+    positions.current.setXYZ(0, start.x, start.y, start.z);
+    positions.current.setXYZ(1, end.x, end.y, end.z);
+    positions.current.needsUpdate = true;
+    label.current.position.copy(start).lerp(end, 0.5);
+  });
+  return (
+    <>
+      <lineSegments frustumCulled={false} renderOrder={2} raycast={() => {}}>
+        <bufferGeometry>
+          <bufferAttribute ref={positions} attach="attributes-position" args={[vertices, 3]} />
+        </bufferGeometry>
+        <lineBasicMaterial color="#8af4e2" depthTest={false} depthWrite={false} />
+      </lineSegments>
+      <group ref={label}>
+        <GalacticMarker name={t('systems.lightYears', [number(pair.lightYears, 2)])} distanceLabel labelOffset={0.48} />
+      </group>
+    </>
+  );
+}
+
 function Scene({
   anchor,
   reportDistance,
@@ -477,7 +537,10 @@ function Scene({
   showCenterPolarization,
   centerEntry,
   onCenterZoom,
-}: GalaxySceneProps) {
+  clusterButtonRef,
+  clusterRequest,
+  distancePair,
+}: GalaxySceneProps & { clusterButtonRef: RefObject<HTMLButtonElement | null>; clusterRequest: number }) {
   const star = anchor.bodies[0];
   const neighbors = useMemo(
     () =>
@@ -486,6 +549,7 @@ function Scene({
         .map((item) => ({ ...item, position: item.position.multiplyScalar(LIGHT_YEAR_TO_KPC) })),
     [anchor.id, systems],
   );
+  const endpoints = useMemo(() => ({ start: new Vector3(), end: new Vector3() }), []);
   const selectedNeighbor = neighbors.find((item) => item.system.id === system.id);
   const localCenter = useMemo(() => {
     const origin = new Vector3();
@@ -575,6 +639,45 @@ function Scene({
     system.id,
   ]);
 
+  const updateEndpoints = useCallback(() => {
+    if (!distancePair) return;
+    const place = (id: string, out: Vector3) => {
+      const neighbor = neighbors.find(({ system }) => system.id === id);
+      if (!neighbor) return solarPosition(out, star, galacticYears.current);
+      const path = neighbor.system.galacticPath;
+      const period = path?.periodYears ?? star.galacticOrbit?.periodYears ?? Infinity;
+      return neighborPosition(out, neighbor.position, anchorRadius, path, (galacticYears.current % period) / period);
+    };
+    place(distancePair.from, endpoints.start);
+    place(distancePair.to, endpoints.end);
+  }, [anchorRadius, distancePair, endpoints, neighbors, star]);
+
+  useLayoutEffect(() => {
+    const orbit = controls.current;
+    if (!orbit || !distancePair || close || centerFocused) return;
+    updateEndpoints();
+    const { width, height } = getState().size;
+    const distance = Math.max(handoffRadius * 1.1, endpoints.start.distanceTo(endpoints.end) * 2.25 * Math.max(1, height / Math.max(1, width)));
+    const direction = scratch.offset.subVectors(camera.position, orbit.target).normalize();
+    orbit.target.copy(endpoints.start).lerp(endpoints.end, 0.5);
+    camera.position.copy(orbit.target).addScaledVector(direction, distance);
+    orbit.update();
+  }, [camera, centerFocused, close, distancePair, endpoints, getState, handoffRadius, scratch, updateEndpoints]);
+
+  const handledClusterRequest = useRef(0);
+  useLayoutEffect(() => {
+    const orbit = controls.current;
+    if (!orbit || handledClusterRequest.current === clusterRequest) return;
+    handledClusterRequest.current = clusterRequest;
+    const { width, height } = getState().size;
+    const distance = LOCAL_RADIUS * 3.25 * Math.max(1, height / Math.max(1, width));
+    const direction = scratch.offset.subVectors(camera.position, orbit.target).normalize();
+    solarPosition(scratch.sun, star, galacticYears.current);
+    orbit.target.copy(scratch.sun).add(localCenter);
+    camera.position.copy(orbit.target).addScaledVector(direction, distance);
+    orbit.update();
+  }, [camera, clusterRequest, getState, localCenter, scratch, star]);
+
   useFrame(({ camera }, delta) => {
     if (!paused) {
       if (demo && !close) demoYears.current += Math.min(delta, 0.1) * milkyWay.demoYearsPerSecond;
@@ -591,7 +694,15 @@ function Scene({
       // Cross the sparsely populated range quickly without changing the controls near either end.
       const faster = MathUtils.smoothstep(logDistance, Math.log(0.008), Math.log(0.08)) * (1 - MathUtils.smoothstep(logDistance, Math.log(8), Math.log(30)));
       orbit.zoomSpeed = 2.25 + 2.15 * faster;
-      if (!focusedPosition) {
+      if (distancePair) {
+        updateEndpoints();
+        const center = scratch.center.copy(endpoints.start).lerp(endpoints.end, 0.5);
+        if (center.distanceToSquared(orbit.target) > 1e-20) {
+          camera.position.add(scratch.offset.subVectors(center, orbit.target));
+          orbit.target.copy(center);
+          orbit.update();
+        }
+      } else if (!focusedPosition) {
         const centerBlend = MathUtils.smoothstep(logDistance, Math.log(0.018), Math.log(38));
         const center = scratch.center.copy(scratch.sun).add(localCenter);
         const focusBlend = demoYears.current !== 0 ? 1 : 1 - MathUtils.smoothstep(radius, handoffRadius, LOCAL_RADIUS);
@@ -639,6 +750,7 @@ function Scene({
           <group ref={backdrop}>
             <Stars radius={70} depth={30} count={1700} factor={3} saturation={0} fade speed={0} />
           </group>
+          {distancePair && !centerFocused && <SystemDistanceLine pair={distancePair} start={endpoints.start} end={endpoints.end} />}
           <GalacticMap
             star={star}
             anchor={anchor}
@@ -648,6 +760,7 @@ function Scene({
             onSelectSystem={onSelectSystem}
             onSelectObject={onSelectObject}
             neighbors={neighbors}
+            clusterButtonRef={clusterButtonRef}
             years={galacticYears}
             wideLabelSpacing={wideLabelSpacing}
             sun={sun}
@@ -686,7 +799,7 @@ function Scene({
             if (zoomingIn && radius <= GALACTIC_CENTER_ENTRY_KPC) onCenterZoom(true, handoff);
           } else if (focusedObject) {
             if (zoomingIn && radius <= focusedDistance * 0.72) onSelectObject(focusedObject.id);
-          } else if (zoomingIn) {
+          } else if (zoomingIn && !distancePair) {
             const { width, height } = getState().size;
             const entryRadius = system.id === anchor.id ? neighborhoodOverviewDistance(systems, width / Math.max(1, height)) / LIGHT_YEARS_PER_KPC : handoffRadius * 0.88;
             if (radius <= entryRadius) onZoomIn(handoff);
@@ -700,21 +813,43 @@ function Scene({
 const CAMERA_OPTIONS = { position: [0, 36, 28] as [number, number, number], fov: 45, near: 0.03, far: 240 };
 
 export default function GalaxyScene(props: GalaxySceneProps) {
-  const { t } = useLanguage();
+  const { t, number } = useLanguage();
+  const clusterButtonRef = useRef<HTMLButtonElement>(null);
+  const [clusterRequest, setClusterRequest] = useState(0);
+  const count = useMemo(
+    () => nearbyPositions(props.systems).filter(({ system, position }) => system.id !== props.anchor.id && position.lengthSq() <= (LOCAL_RADIUS * LIGHT_YEARS_PER_KPC) ** 2).length,
+    [props.anchor.id, props.systems],
+  );
   return (
-    <CanvasBoundary>
-      <Canvas camera={CAMERA_OPTIONS} dpr={[1, 1.5]} role="group" aria-label={t('canvas.milkyWayBlackHole')}>
-        <KeyboardOrbitControls />
-        {props.blackHoleView && milkyWay.center.observationMaps && (
-          <>
-            <ObservationFieldFraming />
-            <ObservationViewReset revision={props.observationViewRevision} referencePosition={CENTER_CAMERA} />
-          </>
-        )}
-        <GalacticLabelLayer>
-          <Scene {...props} />
-        </GalacticLabelLayer>
-      </Canvas>
-    </CanvasBoundary>
+    <>
+      <CanvasBoundary>
+        <Canvas camera={CAMERA_OPTIONS} dpr={[1, 1.5]} role="group" aria-label={t('canvas.milkyWayBlackHole')}>
+          <KeyboardOrbitControls />
+          {props.blackHoleView && milkyWay.center.observationMaps && (
+            <>
+              <ObservationFieldFraming />
+              <ObservationViewReset revision={props.observationViewRevision} referencePosition={CENTER_CAMERA} />
+            </>
+          )}
+          <GalacticLabelLayer profile={props.profileLabels}>
+            <Scene {...props} clusterButtonRef={clusterButtonRef} clusterRequest={clusterRequest} />
+          </GalacticLabelLayer>
+        </Canvas>
+      </CanvasBoundary>
+      {count > 0 && !props.blackHoleView && props.target !== milkyWay.center.id && (
+        <button
+          type="button"
+          className={toolsStyles.cluster}
+          ref={clusterButtonRef}
+          hidden
+          onClick={() => {
+            props.onOpenCluster();
+            setClusterRequest((count) => count + 1);
+          }}
+        >
+          {t('systems.cluster', [number(count)])}
+        </button>
+      )}
+    </>
   );
 }

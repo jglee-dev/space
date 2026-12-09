@@ -8,12 +8,14 @@ import { galaxyAssociations, milkyWay, superclusters, systems, type ClusterLayer
 import { SITE_NAME_KEY } from '@/constants/site';
 import { AU_PER_KPC } from '@/constants/space/units';
 import { BodyTooltip } from '../details';
+import type { SystemDistance } from '../utils/nearby-positions';
 import { createDistanceStore } from '../utils/distance-store';
 import { associationPath, distantObjectPath, featuredObjectPath, galaxyFocusPath, galaxyPath, localGroupPath, superclusterPath, systemPath, UNIVERSE_PATH, universeFocusPath } from '../utils/paths';
 import { featuredOverviewDistanceKpc, type ZoomHandoff, type ZoomScale } from '../utils/zoom';
 import { J2000_UTC_MS, MS_PER_DAY } from '../utils/orbit';
 import type { Target } from '../scenes/system-scene';
 import { CelestialLabels } from './celestial-labels';
+import { StarSystemTools } from './star-system-tools';
 import { DetailsPanel } from './details-panel';
 import { ExplorerHeader } from './explorer-header';
 import { useDistanceBar, useDocumentTitle, useInfoPanel, usePlayback, useServerClockOffset } from './hooks';
@@ -29,6 +31,8 @@ export function Explorer() {
   const { t, catalogText, locale } = useLanguage();
   const pathname = withoutLocale(usePathname());
   const searchParams = useSearchParams();
+  const [systemTools, setSystemTools] = useState<{ path: string; clustered: boolean }>();
+  const [systemDistance, setSystemDistance] = useState<{ path: string; pair: SystemDistance }>();
   const [showLabels, setShowLabels] = useState(true);
   const [wheelView, setWheelView] = useState<WheelView>(null);
   const [centerZoom, setCenterZoom] = useState<CenterZoom>(null);
@@ -382,6 +386,12 @@ export function Explorer() {
               reportDistance={reportDistance}
               system={system}
               systems={galaxySystems}
+              distancePair={systemDistance?.path === currentPath ? systemDistance.pair : undefined}
+              onOpenCluster={() => {
+                setSystemDistance(undefined);
+                setSystemTools({ path: currentPath, clustered: true });
+              }}
+              profileLabels={searchParams.get('profileGalaxy') === '1'}
               onSelectSystem={openStarSystem}
               onSelectObject={selectFeaturedObject}
               focusedObjectId={focus ?? undefined}
@@ -502,6 +512,21 @@ export function Explorer() {
           }
         />
         <div className={styles.infoControls}>
+          {galaxyView && view.galaxyAnchor && !view.focusGalacticCenter && (
+            <StarSystemTools
+              key={currentPath}
+              anchor={view.galaxyAnchor}
+              active={system}
+              systems={galaxySystems}
+              open={systemTools?.path === currentPath}
+              clustered={systemTools?.path === currentPath && systemTools.clustered}
+              distancePair={systemDistance?.path === currentPath ? systemDistance.pair : undefined}
+              onToggle={() => setSystemTools(systemTools?.path === currentPath ? undefined : { path: currentPath, clustered: false })}
+              onShowAll={() => setSystemTools({ path: currentPath, clustered: false })}
+              onDistanceChange={(pair) => setSystemDistance(pair ? { path: currentPath, pair } : undefined)}
+              onSelect={openStarSystem}
+            />
+          )}
           <button
             ref={infoButton}
             type="button"

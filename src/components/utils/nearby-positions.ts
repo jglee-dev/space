@@ -2,6 +2,9 @@ import { MathUtils, Vector3 } from 'three';
 import { milkyWay, type FeaturedObject, type Galaxy, type StarSystem } from '@/constants/space';
 import { LIGHT_YEARS_PER_KPC } from '@/constants/space/units';
 
+export const GALAXY_NEIGHBOR_RADIUS_KPC = 0.0046;
+export type SystemDistance = { from: string; to: string; lightYears: number };
+
 export function isNearbySystem(system: StarSystem) {
   return system.id === milkyWay.systemId || system.neighborhood !== undefined;
 }

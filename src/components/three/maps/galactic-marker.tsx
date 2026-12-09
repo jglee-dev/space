@@ -81,13 +81,14 @@ function labelWidth(label: string) {
   return Math.ceil(measuringContext.measureText(label).width) + 66;
 }
 
-export function GalacticLabelLayer({ children }: { children: ReactNode }) {
+export function GalacticLabelLayer({ children, profile = false }: { children: ReactNode; profile?: boolean }) {
   const showLabels = useContext(CelestialLabels);
   const registry = useRef(new Set<Marker>());
   const scratch = useRef({ position: new Vector3(), projected: new Vector3(), candidates: [] as Marker[], accepted: [] as Marker[], previews: [] as Marker['bounds'][] });
   useFrame(({ camera, size }) => {
     const markers = registry.current;
     if (!markers.size) return;
+    const start = profile ? performance.now() : undefined;
     camera.updateMatrixWorld();
     const { width, height } = size;
     const { position, projected, candidates, accepted, previews } = scratch.current;
@@ -180,6 +181,7 @@ export function GalacticLabelLayer({ children }: { children: ReactNode }) {
         marker.onHover?.(false);
       }
     }
+    if (start !== undefined) performance.measure('galaxy-label-layout', { start });
   });
   return <Layer.Provider value={registry}>{children}</Layer.Provider>;
 }
