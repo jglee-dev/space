@@ -23,8 +23,8 @@ import { ngc346Density } from './ngc-346-density';
 import { jewelBugDensity } from './jewel-bug-density';
 import { windBubbleDensity, oxygenRemnantDensity } from './wind-and-oxygen-density';
 import { quintetDensity } from '../galaxies/quintet-density';
-import { starFormingCavityDensity, embeddedStellarNurseryDensity } from './stellar-cloud-density';
-import { galaxyMergerDensity, tidalPairDensity } from '../galaxies/merger-density';
+import { starFormingCavityDensity, embeddedStellarNurseryDensity, stellarNurseryOutflowsDensity } from './stellar-cloud-density';
+import { galaxyMergerDensity, tidalPairDensity, bridgedRingPairDensity } from '../galaxies/merger-density';
 import { protostarBowsDensity, symbioticOutflowDensity } from './stellar-outflow-density';
 import { betelgeusePlumeDensity } from '../stellar/betelgeuse-plume';
 import { STELLAR_WIND_FADE, STELLAR_WIND_RADIUS, rigelWindDensity, solarWindDensity } from '../stellar/stellar-wind-density';
@@ -185,6 +185,7 @@ const densityByShape = {
   'sn-1006-shell': sn1006ShellDensity,
   'ngc-346-ridges': ngc346Density,
   'star-forming-cavity': starFormingCavityDensity,
+  'stellar-nursery-outflows': stellarNurseryOutflowsDensity,
   'embedded-stellar-nursery': embeddedStellarNurseryDensity,
   'jewel-bug': jewelBugDensity,
   'wind-bubble': windBubbleDensity,
@@ -192,6 +193,7 @@ const densityByShape = {
   quintet: quintetDensity,
   merger: galaxyMergerDensity,
   'tidal-pair': tidalPairDensity,
+  'bridged-ring-pair': bridgedRingPairDensity,
   'symbiotic-outflow': symbioticOutflowDensity,
   'protostar-bows': protostarBowsDensity,
   'betelgeuse-plume': betelgeusePlumeDensity,

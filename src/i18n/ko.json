@@ -793,5 +793,22 @@
   "systems.linearScale": "선형",
   "systems.orbitChartDescription": "공통 AU 축에서 {0}와 {1}의 행성 궤도 반장축 비교",
   "systems.orbitOrder": "위 {0} · 아래 {1}",
-  "systems.orbitValues": "행성별 반장축 값"
+  "systems.orbitValues": "행성별 반장축 값",
+  "systems.distanceSources": "거리 계산에 사용한 위치 출처",
+  "systems.coordinateOrigin": "카탈로그 거리 좌표계의 원점",
+  "systems.orbitSources": "궤도 자료 출처",
+  "systems.selectOrbit": "{0} 궤도 선택 ({1} AU)",
+  "catalog.fomalhaut.name": "포말하우트",
+  "catalog.fomalhaut.star": "포말하우트 A",
+  "catalog.fomalhaut.summary": "남쪽물고기자리의 가까운 항성입니다. 제임스웹 중적외선 관측에서 안쪽 먼지와 중간 띠, 바깥쪽 잔해 고리가 드러났습니다.",
+  "catalog.fomalhaut.alt": "포말하우트 주변의 타원형 먼지 띠를 촬영한 제임스웹 중적외선 영상",
+  "catalog.fomalhaut.caption": "MIRI 관측 영상입니다. 중앙의 검은 부분은 밝은 별빛을 차단한 영역입니다. 3D 모형은 관측된 띠의 간격을 근사합니다.",
+  "catalog.didymos.name": "디디모스",
+  "catalog.didymos.note": "DART와 리치아큐브 관측을 기반으로 만든 NASA PDS 형상 모형입니다. 작은 위성 디모르포스가 공전합니다.",
+  "catalog.dimorphos.name": "디모르포스",
+  "catalog.dimorphos.note": "DART 충돌 직전 관측을 바탕으로 복원한 형상입니다. 시뮬레이션은 충돌 후의 약 11시간 22분 공전 주기를 고정해 사용하며, 궤도 방향과 시작 위상은 시각화용입니다.",
+  "catalog.featured-objects.ngc-1333.designation": "페르세우스 분자운의 젊은 성단",
+  "catalog.featured-objects.ngc-1333.description": "먼지 구름 속에서 별이 태어나는 영역입니다. 제임스웹 근적외선 모자이크가 보여 주는 구름의 윤곽과 어린 별의 분출 구조를 참고해 깊이를 추정했습니다. 표시 크기는 관측 시야의 너비입니다.",
+  "catalog.observable-universe.arp-107.summary": "작은사자자리 방향의 상호작용 은하 쌍입니다. 나선은하의 휘어진 고리 주변에 별 형성 영역이 있고, 동반 타원은하 쪽으로 물질의 다리가 이어집니다.",
+  "catalog.observable-universe.arp-107.model": "제임스웹은 근적외선과 중적외선으로 이 배치를 촬영했습니다. 고리, 연결부, 동반은하의 깊이와 기울기는 3D 시각화용 추정입니다."
 }

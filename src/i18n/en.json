@@ -793,5 +793,22 @@
   "systems.linearScale": "Linear",
   "systems.orbitChartDescription": "Planetary semi-major axes of {0} and {1} on a shared AU axis",
   "systems.orbitOrder": "Top: {0} · Bottom: {1}",
-  "systems.orbitValues": "Semi-major axes by planet"
+  "systems.orbitValues": "Semi-major axes by planet",
+  "systems.distanceSources": "Position sources used for distance",
+  "systems.coordinateOrigin": "Origin of the catalog distance coordinate system",
+  "systems.orbitSources": "Orbital data sources",
+  "systems.selectOrbit": "Select orbit of {0} ({1} AU)",
+  "catalog.fomalhaut.name": "Fomalhaut",
+  "catalog.fomalhaut.star": "Fomalhaut A",
+  "catalog.fomalhaut.summary": "A nearby star in Piscis Austrinus. Webb’s mid-infrared observations revealed inner dust, an intermediate belt and an outer debris ring.",
+  "catalog.fomalhaut.alt": "Webb mid-infrared view of elliptical dust belts around Fomalhaut",
+  "catalog.fomalhaut.caption": "MIRI observation. The dark center marks the region where bright starlight was blocked. The 3D model approximates the spacing of the belts.",
+  "catalog.didymos.name": "Didymos",
+  "catalog.didymos.note": "NASA PDS shape model derived from DART and LICIACube observations. Its small moon Dimorphos orbits it.",
+  "catalog.dimorphos.name": "Dimorphos",
+  "catalog.dimorphos.note": "The shape is reconstructed from observations just before the DART impact. The simulation uses a representative post-impact 11-hour 22-minute orbit with schematic orientation and starting phase.",
+  "catalog.featured-objects.ngc-1333.designation": "Young cluster in the Perseus molecular cloud",
+  "catalog.featured-objects.ngc-1333.description": "Stars are forming in this dusty cloud. The 3D depth of its boundaries and stellar outflows is estimated using Webb’s near-infrared mosaic as a reference. The displayed size is the width of the observed field.",
+  "catalog.observable-universe.arp-107.summary": "This interacting pair lies in Leo Minor. Star-forming regions frame the spiral galaxy’s curved ring, and a bridge of material reaches toward its elliptical companion.",
+  "catalog.observable-universe.arp-107.model": "Webb observed this arrangement in near- and mid-infrared light. The depth and tilt of the ring, bridge and companion are approximate."
 }

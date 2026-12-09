@@ -75,3 +75,33 @@ export const embeddedStellarNurseryDensity = /* glsl */ `
     return vec4(color, envelope * (mass + 21.0 * core));
   }
 `;
+
+export const stellarNurseryOutflowsDensity = /* glsl */ `
+  float bowFlow(vec3 p, vec3 origin, vec3 axis) {
+    vec3 q = p - origin;
+    float along = dot(q, axis);
+    float offAxis = length(q - along * axis);
+    float bowDepth = along - 0.51 + 2.8 * offAxis * offAxis;
+    float bow = exp(-90.0 * bowDepth * bowDepth - 19.0 * offAxis * offAxis);
+    float jet = exp(-155.0 * offAxis * offAxis) * smoothstep(0.02, 0.12, along) * (1.0 - smoothstep(0.35, 0.57, along));
+    return 2.2 * bow + 1.5 * jet;
+  }
+
+  vec4 density(vec3 p) {
+    float turbulence = noise(p * vec3(7.0, 5.0, 7.0));
+    float wisps = noise(p * vec3(24.0, 18.0, 23.0));
+    vec3 shifted = vec3(p.x + 0.16 * sin(5.0 * p.y + 2.0 * p.z), p.y, p.z + 0.11 * sin(p.x * 6.0));
+    float hollow = smoothstep(0.16, 0.53, length((shifted - vec3(0.16, -0.27, 0.09)) * vec3(1.4, 1.15, 1.25)));
+    float dust = hollow * smoothstep(0.21, 0.72, turbulence) * (0.72 + wisps * 2.3);
+    float jets = bowFlow(p, vec3(-0.16, -0.04, 0.11), normalize(vec3(-0.34, 0.88, 0.27)));
+    jets += 0.63 * bowFlow(p, vec3(0.32, 0.40, -0.14), normalize(vec3(0.31, -0.9, 0.32)));
+    float gas = dust + jets;
+    vec3 cloud = mix(vec3(0.21, 0.29, 0.55), vec3(0.61, 0.30, 0.21), smoothstep(-0.55, 0.45, p.x + p.z));
+    vec3 base = (cloud * dust + vec3(1.0, 0.54, 0.24) * jets) / max(gas, 0.0001);
+    vec2 uv = 0.5 + observedPlane(p, p.z) * vec2(0.47, 0.55);
+    vec3 image = observeVolume(p, uv, 1.9, base);
+    float mask = 1.0 - smoothstep(0.57, 1.0, length(p * vec3(0.99, 0.94, 1.18)));
+    vec3 color = mix(base, min(image * 1.35, vec3(0.80)), mapped ? 0.65 - 0.29 * smoothstep(0.15, 0.7, abs(p.z)) : 0.0);
+    return vec4(color, gas * mask);
+  }
+`;

@@ -296,7 +296,8 @@ export function Explorer() {
   );
   const zoomGalacticCenter = useCallback((close: boolean, entry: ZoomHandoff) => setCenterZoom({ close, entry }), []);
   const selectGalacticCenter = useCallback(() => navigateSpace(systemPath(milkyWay.id, undefined, milkyWay.center.id)), [navigateSpace]);
-  const openStarSystem = useCallback((item: StarSystem) => navigateSpace(systemPath(item.galaxyId ?? milkyWay.id, item.id, item.bodies[0].id)), [navigateSpace]);
+  const openSystemBody = useCallback((item: StarSystem, bodyId = item.bodies[0].id) => navigateSpace(systemPath(item.galaxyId ?? milkyWay.id, item.id, bodyId)), [navigateSpace]);
+  const openStarSystem = useCallback((item: StarSystem) => openSystemBody(item), [openSystemBody]);
   const focusNearbySystem = useCallback((item: StarSystem) => navigateTo(item.bodies[0].id, 'galaxy', item.id), [navigateTo]);
   const hoverBody = useCallback((id: string, x: number, y: number) => setHovered({ id, x, y }), [setHovered]);
   // memo(SystemScene) 가 hover 마다 다시 그려지지 않도록 안정된 콜백.
@@ -524,7 +525,7 @@ export function Explorer() {
               onToggle={() => setSystemTools(systemTools?.path === currentPath ? undefined : { path: currentPath, clustered: false })}
               onShowAll={() => setSystemTools({ path: currentPath, clustered: false })}
               onDistanceChange={(pair) => setSystemDistance(pair ? { path: currentPath, pair } : undefined)}
-              onSelect={openStarSystem}
+              onSelect={openSystemBody}
             />
           )}
           <button

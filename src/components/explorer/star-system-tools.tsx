@@ -3,6 +3,7 @@ import type { StarSystem } from '@/constants/space';
 import { useLanguage } from '@/i18n/language';
 import { LIGHT_YEARS_PER_KPC } from '@/constants/space/units';
 import { GALAXY_NEIGHBOR_RADIUS_KPC, nearbyPositions, type SystemDistance } from '../utils/nearby-positions';
+import { Sources } from '../details';
 import styles from './star-system-tools.module.scss';
 
 function systemStats(system: StarSystem) {
@@ -32,7 +33,7 @@ export function StarSystemTools({
   onToggle: () => void;
   onShowAll: () => void;
   onDistanceChange: (pair?: SystemDistance) => void;
-  onSelect: (system: StarSystem) => void;
+  onSelect: (system: StarSystem, bodyId?: string) => void;
 }) {
   const { t, catalogText, number } = useLanguage();
   const id = useId();
@@ -103,14 +104,27 @@ export function StarSystemTools({
             ))}
           </ol>
           {selected && (
-            <div className={styles.actions}>
-              <button type="button" onClick={() => onSelect(selected.system)}>
-                {t('systems.openSelected', [catalogText(selected.system.name)])}
-              </button>
-              <button type="button" onClick={() => onDistanceChange()}>
-                {t('systems.clearDistance')}
-              </button>
-            </div>
+            <>
+              <details className={styles.sources}>
+                <summary>{t('systems.distanceSources')}</summary>
+                <ul>
+                  {[reference.system, selected.system].map((item) => (
+                    <li key={item.id}>
+                      <strong>{catalogText(item.name)}</strong>
+                      <div>{item.neighborhood ? <Sources sources={[item.neighborhood.source]} /> : t(item.id === anchor.id ? 'systems.coordinateOrigin' : 'systems.unavailable')}</div>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+              <div className={styles.actions}>
+                <button type="button" onClick={() => onSelect(selected.system)}>
+                  {t('systems.openSelected', [catalogText(selected.system.name)])}
+                </button>
+                <button type="button" onClick={() => onDistanceChange()}>
+                  {t('systems.clearDistance')}
+                </button>
+              </div>
+            </>
           )}
           <h2>{t('systems.compare')}</h2>
           <label>
@@ -149,20 +163,23 @@ export function StarSystemTools({
               </tr>
             </tbody>
           </table>
-          <OrbitComparison first={anchor} second={comparison} maxAu={Math.max(solar.outerOrbit, other.outerOrbit)} />
+          <OrbitComparison first={anchor} second={comparison} maxAu={Math.max(solar.outerOrbit, other.outerOrbit)} onSelect={onSelect} />
         </section>
       )}
     </div>
   );
 }
 
-function OrbitComparison({ first, second, maxAu }: { first: StarSystem; second: StarSystem; maxAu: number }) {
+function OrbitComparison({ first, second, maxAu, onSelect }: { first: StarSystem; second: StarSystem; maxAu: number; onSelect: (system: StarSystem, bodyId: string) => void }) {
   const { t, catalogText, number } = useLanguage();
+  const [selectedPlanet, setSelectedPlanet] = useState<string>();
   const [scale, setScale] = useState<'log' | 'linear'>('log');
   const lanes = [first, second].map((system) => ({
     system,
     planets: system.bodies.flatMap((body) => (body.kind === 'planet' && body.orbit && body.orbit.axisAu > 0 ? [{ body, au: body.orbit.axisAu }] : [])),
   }));
+  const selectedLane = lanes.find(({ planets }) => planets.some(({ body }) => body.id === selectedPlanet));
+  const selected = selectedLane?.planets.find(({ body }) => body.id === selectedPlanet);
   const minAu = Math.min(...lanes.flatMap(({ planets }) => planets.map(({ au }) => au)));
   if (!(maxAu > 0)) return null;
   const logMin = 10 ** Math.floor(Math.log10(minAu) - 0.001);
@@ -181,7 +198,7 @@ function OrbitComparison({ first, second, maxAu }: { first: StarSystem; second: 
           <option value="linear">{t('systems.linearScale')}</option>
         </select>
       </label>
-      <svg viewBox="0 0 300 76" role="img" aria-label={t('systems.orbitChartDescription', [catalogText(first.name), catalogText(second.name)])}>
+      <svg viewBox="0 0 300 76" role="group" aria-label={t('systems.orbitChartDescription', [catalogText(first.name), catalogText(second.name)])}>
         {ticks.map((value, index) => (
           <g key={value} transform={`translate(${x(value)} 0)`}>
             <line y1="7" y2="54" stroke="#929db4" opacity=".55" />
@@ -194,16 +211,45 @@ function OrbitComparison({ first, second, maxAu }: { first: StarSystem; second: 
           <g key={system.id} transform={`translate(0 ${index === 0 ? 20 : 43})`}>
             <line x1={left} x2={left + width} stroke="#929db4" />
             {planets.map(({ body, au }) => (
-              <circle key={body.id} cx={x(au)} r="3.8" fill={body.colors[2]} stroke="#111722">
+              <g
+                key={body.id}
+                transform={`translate(${x(au)} 0)`}
+                role="button"
+                tabIndex={0}
+                aria-pressed={selectedPlanet === body.id}
+                aria-label={t('systems.selectOrbit', [catalogText(body.name), number(au, 5)])}
+                className={styles.orbitPoint}
+                onClick={() => setSelectedPlanet(body.id)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' && event.key !== ' ') return;
+                  event.preventDefault();
+                  setSelectedPlanet(body.id);
+                }}
+              >
+                <circle r="6" fill="transparent" />
+                <circle r={selectedPlanet === body.id ? 5 : 3.8} fill={body.colors[2]} stroke={selectedPlanet === body.id ? '#fff' : '#111722'} />
                 <title>
                   {catalogText(body.name)} · {t('systems.au', [number(au, 5)])}
                 </title>
-              </circle>
+              </g>
             ))}
           </g>
         ))}
       </svg>
       <p>{t('systems.orbitOrder', [catalogText(first.name), catalogText(second.name)])}</p>
+      {selected && selectedLane && (
+        <div className={styles.orbitSelection} aria-live="polite">
+          <strong>
+            {catalogText(selected.body.name)} · {t('systems.au', [number(selected.au, 5)])}
+          </strong>
+          <div>
+            {t('systems.orbitSources')} {selected.body.sources.length ? <Sources sources={selected.body.sources} /> : t('systems.unavailable')}
+          </div>
+          <button type="button" onClick={() => onSelect(selectedLane.system, selected.body.id)}>
+            {t('systems.openSelected', [catalogText(selected.body.name)])}
+          </button>
+        </div>
+      )}
       <details>
         <summary>{t('systems.orbitValues')}</summary>
         {lanes.map(({ system, planets }) => (
@@ -213,7 +259,9 @@ function OrbitComparison({ first, second, maxAu }: { first: StarSystem; second: 
               <ul>
                 {planets.map(({ body, au }) => (
                   <li key={body.id}>
-                    {catalogText(body.name)} · {t('systems.au', [number(au, 5)])}
+                    <button type="button" aria-pressed={selectedPlanet === body.id} onClick={() => setSelectedPlanet(body.id)}>
+                      {catalogText(body.name)} · {t('systems.au', [number(au, 5)])}
+                    </button>
                   </li>
                 ))}
               </ul>

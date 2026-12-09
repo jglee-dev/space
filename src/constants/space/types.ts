@@ -296,6 +296,7 @@ export type FeaturedObject = {
       | 'sn-1006-shell'
       | 'ngc-346-ridges'
       | 'star-forming-cavity'
+      | 'stellar-nursery-outflows'
       | 'embedded-stellar-nursery'
       | 'jewel-bug'
       | 'wind-bubble'
@@ -372,7 +373,7 @@ export type ObservableUniverse = {
 };
 
 /** 원거리 은하의 관측 영상 기반 3D 볼륨 — shape 가 밀도 모형과 카메라 구도를, note 가 정보 패널 설명을 정한다. */
-export type DistantVolumeModel = { file: string; shape: 'cartwheel' | 'quintet' | 'merger' | 'tidal-pair'; note?: CatalogText; annotations?: readonly ObservationAnnotation[] };
+export type DistantVolumeModel = { file: string; shape: 'cartwheel' | 'quintet' | 'merger' | 'tidal-pair' | 'bridged-ring-pair'; note?: CatalogText; annotations?: readonly ObservationAnnotation[] };
 
 type DistantObjectFields = {
   id: string;

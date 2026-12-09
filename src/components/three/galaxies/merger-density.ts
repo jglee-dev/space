@@ -59,3 +59,30 @@ export const tidalPairDensity = /* glsl */ `
     return vec4(mix(color, photo * 1.44, imageWeight), mass * mix(1.0, 0.30 + 1.45 * signal, imageWeight));
   }
 `;
+
+export const bridgedRingPairDensity = /* glsl */ `
+  vec4 density(vec3 p) {
+    vec3 companion = (p - vec3(-0.48, -0.03, 0.09)) * vec3(3.5, 4.2, 3.4);
+    float bulge = exp(-dot(companion, companion));
+    vec3 q = p - vec3(0.32, 0.08, -0.06);
+    vec2 plane = vec2(q.x + 0.22 * q.y, q.y);
+    float angle = atan(plane.y, plane.x + 0.0001);
+    float ringRadius = 0.32 + 0.055 * cos(angle - 0.4) + 0.035 * sin(2.0 * angle);
+    float ringWidth = (length(plane) - ringRadius) / 0.065;
+    float warp = (q.z - 0.26 * q.y - 0.14 * q.x) / 0.12;
+    float knots = smoothstep(0.32, 0.78, noise(p * 49.0));
+    float ring = exp(-ringWidth * ringWidth - warp * warp) * (0.65 + 4.8 * knots);
+    float nucleus = 4.0 * exp(-74.0 * dot(q, q));
+    vec2 stream = p.yz - vec2(0.08 + 0.16 * sin(3.0 * p.x), 0.04 - 0.23 * p.x);
+    float bridge = exp(-dot(stream, stream) * 76.0 - 6.0 * p.x * p.x) * (0.26 + 1.05 * noise(p * 28.0));
+    float gas = ring + nucleus + 4.0 * bulge + bridge;
+    vec3 warm = mix(vec3(0.49, 0.16, 0.29), vec3(0.97, 0.43, 0.24), knots);
+    vec3 cool = vec3(0.47, 0.59, 0.93);
+    vec3 base = (warm * ring + cool * (4.0 * bulge + bridge) + vec3(1.0, 0.78, 0.61) * nucleus) / max(gas, 0.0001);
+    vec2 uv = vec2(0.49, 0.49) + observedPlane(p, p.z) * vec2(0.29, 0.70);
+    vec3 image = observeVolume(p, uv, 0.9, base);
+    float signal = smoothstep(0.02, 0.45, max(image.r, max(image.g, image.b)));
+    float tapered = 1.0 - smoothstep(0.72, 0.99, length(p));
+    return vec4(mix(base, image * 1.5, mapped ? 0.54 : 0.0), gas * tapered * (mapped ? 0.65 + 0.72 * signal : 1.0));
+  }
+`;

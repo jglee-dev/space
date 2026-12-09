@@ -277,6 +277,30 @@ export const sagittariusB2: FeaturedObject = {
   ],
 };
 
+export const ngc1333: FeaturedObject = {
+  id: 'ngc-1333',
+  name: 'NGC 1333',
+  designation: message('catalog.featured-objects.ngc-1333.designation'),
+  aliases: ['NGC1333', 'Perseus star-forming cluster'],
+  description: message('catalog.featured-objects.ngc-1333.description'),
+  kind: 'star-forming-region',
+  observationStatus: 'observed',
+  distanceLightYears: 960,
+  rightAscension: 52.249,
+  declination: 31.3264,
+  extentLightYears: 1.25,
+  color: '#a9b9dc',
+  embeddedCluster: [
+    [-0.18, 0.48, 0.15],
+    [0.45, -0.27, -0.21],
+    [-0.43, -0.35, 0.23],
+    [0.62, 0.31, 0.04],
+    [0.11, 0.15, -0.06],
+  ],
+  observationImage: { file: '/textures/nebulae/star-forming/ngc-1333/webb.webp', shape: 'stellar-nursery-outflows' },
+  sources: [{ label: 'ESA/Webb, NASA & CSA, A. Scholz, K. Muzic, A. Langeveld, R. Jayawardhana · NIRISS', href: 'https://esawebb.org/images/potm2408a/' }],
+};
+
 export const ngc346: FeaturedObject = {
   id: 'ngc-346',
   name: message('catalog.featured-objects.ngc-346.name'),

@@ -1,5 +1,6 @@
 import { message } from '@/i18n/messages';
 import type { StarSystem } from '../../types';
+import { didymos, dimorphos } from './didymos';
 import { bennu } from './bennu';
 import { ceres } from './ceres';
 import { skyEvents } from './events';
@@ -19,6 +20,6 @@ export const solarSystem: StarSystem = {
   outerRegion: { name: message('catalog.solar-system.outer-region.name'), beltName: message('catalog.solar-system.solar.beltName'), overviewDistance: 2950, beltAu: [30, 50], source: KUIPER_BELT },
   oortCloud,
   events: skyEvents,
-  bodies: [sun, ...planets, ceres, bennu, ...transNeptunianBodies, ...moons, ...transNeptunianMoons, ...spacecraft],
+  bodies: [sun, ...planets, ceres, bennu, didymos, dimorphos, ...transNeptunianBodies, ...moons, ...transNeptunianMoons, ...spacecraft],
   sources: [NASA_FACTSHEET, JPL_ELEMENTS],
 };

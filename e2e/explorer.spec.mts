@@ -18,7 +18,31 @@ async function waitForRenderedMap(page: Page) {
   await expect(page.getByRole('group', { name: '화면 거리 축척' })).toContainText('화면 축척');
 }
 
+test('포말하우트의 먼지 띠와 DART 쌍소행성 모형을 연다', async ({ page }) => {
+  await page.goto(milkyWay);
+  const webb = page.waitForResponse((response) => response.ok() && response.url().endsWith('/fomalhaut/webb.webp'));
+  await search(page, 'Fomalhaut', /^포말하우트 항성계/);
+  await expect(page).toHaveURL(`${milkyWay}?system=fomalhaut`);
+  await webb;
+  await waitForRenderedMap(page);
+
+  for (const [query, id, name] of [
+    ['65803', 'didymos', '디디모스'],
+    ['Didymoon', 'dimorphos', '디모르포스'],
+  ]) {
+    await search(page, query, new RegExp(`^${name} `));
+    await expect(page).toHaveURL(`${milkyWay}?system=solar&target=${id}`);
+    const model = page.waitForResponse((response) => (response.ok() || response.status() === 304) && response.url().endsWith(`/${id}/dart-pds.glb`));
+    await page.reload();
+    await model;
+    await expect(details(page).getByRole('heading', { name, exact: true })).toBeVisible();
+    await waitForRenderedMap(page);
+  }
+});
+
 const rotatingObservationTargets = [
+  { id: 'arp-107', query: 'UGC 5984', name: 'Arp 107', url: '/ko/universe?target=arp-107' },
+  { id: 'ngc-1333', query: 'NGC1333', name: 'NGC 1333', url: `${milkyWay}?view=object&target=ngc-1333` },
   { id: 'arp-142', query: 'NGC 2937', name: '펭귄과 알 은하', url: '/ko/universe?target=arp-142' },
   { id: 'ngc-602', query: 'NGC602', name: 'NGC 602', url: '/ko/galaxies/small-magellanic-cloud?view=object&target=ngc-602' },
   { id: 'n79', query: 'N79 South', name: 'N79', url: '/ko/galaxies/large-magellanic-cloud?view=object&target=n79' },

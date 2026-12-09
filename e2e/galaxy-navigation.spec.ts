@@ -29,7 +29,7 @@ test('주변 항성계 묶음을 확대하고 거리 기준과 비교 대상을 
   await tools.getByLabel('태양계와 비교할 항성계').selectOption('sirius');
   await expect(tools.getByRole('columnheader', { name: /시리우스/ })).toBeVisible();
   await expect(tools.getByRole('row', { name: /등록 항성 수/ })).toContainText('2');
-  await expect(tools.getByRole('img', { name: /공통 AU 축/ })).toBeVisible();
+  await expect(tools.getByRole('group', { name: /공통 AU 축/ })).toBeVisible();
   await tools.getByRole('combobox', { name: '축척', exact: true }).selectOption('linear');
   await tools.getByText('행성별 반장축 값', { exact: true }).click();
   await expect(tools.getByRole('listitem').filter({ hasText: /해왕성 · / })).toBeVisible();
@@ -40,6 +40,28 @@ test('주변 항성계 묶음을 확대하고 거리 기준과 비교 대상을 
   await page.getByRole('button', { name: '항성계 탐색', exact: true }).click();
   await tools.getByRole('button', { name: '태양계 상세 열기' }).click();
   await expect(page).toHaveURL(/system=solar&target=sun/);
+});
+
+test('거리 위치 출처를 확인하고 비교 차트에서 행성 상세로 이동한다', async ({ page }) => {
+  await page.goto(milkyWay);
+  await page.getByRole('button', { name: /주변 항성계 \d+개/ }).click();
+  const tools = page.getByRole('region', { name: '항성계 탐색' });
+  await tools
+    .getByRole('list', { name: '묶인 항성계' })
+    .getByRole('button', { name: /바너드별/ })
+    .click();
+  await tools.getByText('거리 계산에 사용한 위치 출처').click();
+  await expect(tools.getByText('카탈로그 거리 좌표계의 원점')).toBeVisible();
+  await expect(tools.getByRole('link', { name: /Exoplanet Archive/ })).toBeVisible();
+
+  await tools.getByLabel('태양계와 비교할 항성계').selectOption('trappist-1');
+  const chart = tools.getByRole('group', { name: /공통 AU 축/ });
+  await chart.getByRole('button', { name: /TRAPPIST-1 e 궤도 선택/ }).press('Enter');
+  const open = tools.getByRole('button', { name: 'TRAPPIST-1 e 상세 열기' });
+  await expect(open).toBeVisible();
+  await expect(tools.getByText(/TRAPPIST-1 e · 0\.02925 AU/).filter({ visible: true })).toBeVisible();
+  await open.click();
+  await expect(page).toHaveURL(/system=trappist-1&target=trappist-1-e/);
 });
 
 test('모바일 화면에서 은하 확대 프레임 시간을 기록한다', async ({ page }, testInfo) => {

@@ -127,3 +127,30 @@
 .orbits summary {
   cursor: pointer;
 }
+
+.sources {
+  margin-bottom: 0.65rem;
+}
+
+.sources summary,
+.orbitPoint {
+  cursor: pointer;
+}
+
+.sources a,
+.orbitSelection a {
+  color: #c4fff5;
+}
+
+.orbitSelection {
+  display: grid;
+  justify-items: start;
+  gap: 0.35rem;
+  margin: 0.5rem 0;
+  padding: 0.5rem;
+  background: #20363c;
+}
+
+.orbits li button[aria-pressed='true'] {
+  border-color: #c4fff5;
+}
