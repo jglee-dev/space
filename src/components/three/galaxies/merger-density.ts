@@ -86,3 +86,28 @@ export const bridgedRingPairDensity = /* glsl */ `
     return vec4(mix(base, image * 1.5, mapped ? 0.54 : 0.0), gas * tapered * (mapped ? 0.65 + 0.72 * signal : 1.0));
   }
 `;
+
+export const tidalTailPairDensity = /* glsl */ `
+  float stream(vec3 p, float side) {
+    float progress = clamp(side * p.y / 0.83, 0.0, 1.0);
+    vec2 offset = p.xz - vec2(side * (-0.1 - 0.37 * sin(progress * 2.3)), side * (0.09 + 0.38 * progress * progress));
+    float ribbon = exp(-dot(offset / vec2(0.062 + 0.025 * progress, 0.073), offset / vec2(0.062 + 0.025 * progress, 0.073)));
+    return ribbon * smoothstep(-0.10, 0.17, p.y * side) * (1.0 - smoothstep(0.62, 0.90, p.y * side));
+  }
+
+  vec4 density(vec3 p) {
+    vec3 a = (p - vec3(-0.08, 0.13, -0.10)) * vec3(4.8, 3.2, 4.3);
+    vec3 b = (p - vec3(0.11, -0.11, 0.12)) * vec3(3.8, 5.2, 4.4);
+    float grains = noise(p * 40.0);
+    float bulges = exp(-dot(a, a)) + exp(-dot(b, b));
+    float nuclei = exp(-dot(a, a) * 7.1) + exp(-dot(b, b) * 7.8);
+    float knots = bulges * smoothstep(0.43, 0.8, grains) * 5.0;
+    float tails = (stream(p, 1.0) + stream(p, -1.0)) * (0.24 + 2.1 * noise(p * 26.0));
+    float gas = 3.1 * bulges + 6.5 * nuclei + knots + tails;
+    vec3 base = (bulges * vec3(1.9, 1.49, 2.6) + nuclei * vec3(6.5, 4.2, 3.2) + knots * vec3(1.0, 0.28, 0.51) + tails * vec3(0.31, 0.49, 0.85)) / max(gas, 0.001);
+    vec2 uv = vec2(0.50, 0.53) + observedPlane(p, p.z) * vec2(0.34, 0.45);
+    vec3 image = observeVolume(p, uv, 1.6, base);
+    float trim = 1.0 - smoothstep(0.80, 0.995, length(p));
+    return vec4(mix(base, image * 1.5, mapped ? 0.38 : 0.0), gas * trim);
+  }
+`;

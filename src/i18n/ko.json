@@ -810,5 +810,17 @@
   "catalog.featured-objects.ngc-1333.designation": "페르세우스 분자운의 젊은 성단",
   "catalog.featured-objects.ngc-1333.description": "먼지 구름 속에서 별이 태어나는 영역입니다. 제임스웹 근적외선 모자이크가 보여 주는 구름의 윤곽과 어린 별의 분출 구조를 참고해 깊이를 추정했습니다. 표시 크기는 관측 시야의 너비입니다.",
   "catalog.observable-universe.arp-107.summary": "작은사자자리 방향의 상호작용 은하 쌍입니다. 나선은하의 휘어진 고리 주변에 별 형성 영역이 있고, 동반 타원은하 쪽으로 물질의 다리가 이어집니다.",
-  "catalog.observable-universe.arp-107.model": "제임스웹은 근적외선과 중적외선으로 이 배치를 촬영했습니다. 고리, 연결부, 동반은하의 깊이와 기울기는 3D 시각화용 추정입니다."
+  "catalog.observable-universe.arp-107.model": "제임스웹은 근적외선과 중적외선으로 이 배치를 촬영했습니다. 고리, 연결부, 동반은하의 깊이와 기울기는 3D 시각화용 추정입니다.",
+  "catalog.comet-67p.name": "67P/추류모프–게라시멘코 혜성",
+  "catalog.comet-67p.note": "로제타 관측으로 복원한 핵 형상입니다. 코마와 먼지 꼬리의 밝기 및 길이는 태양과의 거리에 따라 달라지는 시각화입니다.",
+  "catalog.ngc-1514.designation": "수정구 성운",
+  "catalog.ngc-1514.description": "황소자리의 행성상 성운입니다. 제임스웹 중적외선 영상에 보이는 두 먼지 고리와 내부 가스를 입체로 근사했습니다. 표시 크기는 관측 시야의 폭입니다.",
+  "catalog.antennae.name": "안테나 은하",
+  "catalog.antennae.summary": "까마귀자리 방향에서 상호작용하는 NGC 4038과 NGC 4039입니다. 중심부의 별 형성 영역과 두 방향으로 뻗은 긴 조석 꼬리를 볼 수 있습니다.",
+  "catalog.antennae.model": "광시야 관측을 참고해 두 은하의 윤곽과 꼬리를 배치했습니다. 깊이와 기울기는 회전 탐색을 위한 근사입니다.",
+  "catalog.wasp-107.summary": "저밀도 가스 행성 WASP-107 b와 바깥쪽의 WASP-107 c가 도는 항성계입니다. 궤도면과 시작 위상은 시각화용으로 단순화했습니다.",
+  "catalog.wasp-107.b.note": "짧은 주기로 공전하는 저밀도 가스 행성입니다. 화면의 색과 구름은 시각화용입니다.",
+  "catalog.wasp-107.b.alt": "제임스웹 NIRSpec으로 관측한 WASP-107 b 대기 투과 스펙트럼",
+  "catalog.wasp-107.b.caption": "행성이 항성 앞을 지날 때 대기가 파장별로 차단한 별빛의 양입니다. 제임스웹 NIRSpec 관측과 적합 모형이 표시됩니다.",
+  "catalog.wasp-107.c.note": "시선속도법으로 발견된 바깥 행성입니다. 궤도 반장축은 공전 주기와 항성 질량으로 추정했습니다. 화면의 크기와 색은 시각화용입니다."
 }

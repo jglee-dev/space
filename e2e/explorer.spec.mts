@@ -40,7 +40,24 @@ test('포말하우트의 먼지 띠와 DART 쌍소행성 모형을 연다', asyn
   }
 });
 
+test('67P 로제타 형상과 WASP-107 b의 관측 스펙트럼을 연다', async ({ page }) => {
+  await page.goto(milkyWay);
+  const shape = page.waitForResponse((response) => response.ok() && response.url().endsWith('/comet-67p/rosetta.glb'));
+  await search(page, '67P', /^67P\//);
+  await expect(page).toHaveURL(`${milkyWay}?system=solar&target=comet-67p`);
+  await shape;
+  await waitForRenderedMap(page);
+  const spectrum = page.waitForResponse((response) => response.ok() && response.url().endsWith('/wasp-107/nirspec.webp'));
+  await search(page, 'WASP107b', /^WASP-107 b /);
+  await expect(page).toHaveURL(`${milkyWay}?system=wasp-107&target=wasp-107-b`);
+  await spectrum;
+  await expect(details(page).getByRole('img', { name: /NIRSpec/ })).toBeVisible();
+  await waitForRenderedMap(page);
+});
+
 const rotatingObservationTargets = [
+  { id: 'ngc-1514', query: 'NGC1514', name: 'NGC 1514', url: `${milkyWay}?view=object&target=ngc-1514` },
+  { id: 'antennae-galaxies', query: 'Arp 244', name: '안테나 은하', url: '/ko/universe?target=antennae-galaxies', file: 'wide.webp' },
   { id: 'arp-107', query: 'UGC 5984', name: 'Arp 107', url: '/ko/universe?target=arp-107' },
   { id: 'ngc-1333', query: 'NGC1333', name: 'NGC 1333', url: `${milkyWay}?view=object&target=ngc-1333` },
   { id: 'arp-142', query: 'NGC 2937', name: '펭귄과 알 은하', url: '/ko/universe?target=arp-142' },

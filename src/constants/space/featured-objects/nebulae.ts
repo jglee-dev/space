@@ -463,6 +463,23 @@ export const cassiopeiaA: FeaturedObject = {
   ],
 };
 
+export const ngc1514: FeaturedObject = {
+  id: 'ngc-1514',
+  name: 'NGC 1514',
+  designation: message('catalog.ngc-1514.designation'),
+  aliases: ['NGC1514', 'Crystal Ball Nebula'],
+  kind: 'planetary-nebula',
+  observationStatus: 'observed',
+  description: message('catalog.ngc-1514.description'),
+  distanceLightYears: 1500,
+  rightAscension: 62.320417,
+  declination: 30.775958,
+  extentLightYears: 1.87,
+  color: '#aabdec',
+  observationImage: { file: '/textures/nebulae/planetary/ngc-1514/webb.webp', shape: 'tilted-nebula-rings' },
+  sources: [{ label: 'NASA, ESA, CSA, STScI, M. Ressler & D. Jones · Webb MIRI', href: 'https://esawebb.org/images/weic2508a/' }],
+};
+
 export const ngc3132: FeaturedObject = {
   id: 'ngc-3132',
   name: message('catalog.featured-objects.ngc-3132.name'),

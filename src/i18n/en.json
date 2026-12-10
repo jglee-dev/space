@@ -810,5 +810,17 @@
   "catalog.featured-objects.ngc-1333.designation": "Young cluster in the Perseus molecular cloud",
   "catalog.featured-objects.ngc-1333.description": "Stars are forming in this dusty cloud. The 3D depth of its boundaries and stellar outflows is estimated using Webb’s near-infrared mosaic as a reference. The displayed size is the width of the observed field.",
   "catalog.observable-universe.arp-107.summary": "This interacting pair lies in Leo Minor. Star-forming regions frame the spiral galaxy’s curved ring, and a bridge of material reaches toward its elliptical companion.",
-  "catalog.observable-universe.arp-107.model": "Webb observed this arrangement in near- and mid-infrared light. The depth and tilt of the ring, bridge and companion are approximate."
+  "catalog.observable-universe.arp-107.model": "Webb observed this arrangement in near- and mid-infrared light. The depth and tilt of the ring, bridge and companion are approximate.",
+  "catalog.comet-67p.name": "67P/Churyumov–Gerasimenko",
+  "catalog.comet-67p.note": "Nucleus shape reconstructed from Rosetta data. The brightness and length of the coma and dust tail vary with solar distance in this visualization.",
+  "catalog.ngc-1514.designation": "Crystal Ball Nebula",
+  "catalog.ngc-1514.description": "A planetary nebula in Taurus. The model approximates the depth of the two dust rings and inner gas seen in Webb’s mid-infrared image. The displayed size is the width of the observed field.",
+  "catalog.antennae.name": "Antennae Galaxies",
+  "catalog.antennae.summary": "NGC 4038 and NGC 4039 are interacting galaxies in Corvus. Star-forming regions light the center, and long tidal tails stretch in two directions.",
+  "catalog.antennae.model": "The wide-field observation guides the outlines and tail positions. Depth and tilt are approximated for 3D exploration.",
+  "catalog.wasp-107.summary": "The low-density gas planet WASP-107 b and the outer planet WASP-107 c orbit this star. Orbital planes and starting phases are simplified for visualization.",
+  "catalog.wasp-107.b.note": "A low-density gas planet on a short-period orbit. The displayed clouds and colors are illustrative.",
+  "catalog.wasp-107.b.alt": "Webb NIRSpec atmospheric transmission spectrum of WASP-107 b",
+  "catalog.wasp-107.b.caption": "Starlight blocked by the atmosphere at each wavelength during a transit, showing Webb NIRSpec measurements and the fitted model.",
+  "catalog.wasp-107.c.note": "An outer planet discovered by radial velocity. Its semi-major axis is estimated from its orbital period and the stellar mass. The displayed size and color are illustrative."
 }

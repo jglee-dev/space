@@ -15,6 +15,7 @@ import { ProtoplanetaryDisk } from '../three/planetary-systems/protoplanetary-di
 import { KuiperBelt } from '../three/planetary-systems/kuiper-belt';
 import styles from '../explore.module.scss';
 import { IcePlumes } from '../three/planetary-systems/ice-plumes';
+import { CometActivity } from '../three/planetary-systems/comet-activity';
 import { ObservedBodyModel } from '../three/planetary-systems/observed-body-model';
 import { PlanetMaterial, PlanetRings } from '../three/planetary-systems/planet-surface';
 import { PlanetGeometry } from '../three/planetary-systems/outer-solar-surface';
@@ -625,6 +626,7 @@ function Scene({
               bodies.current[body.id] = group ?? undefined;
             }}
           >
+            {body.cometActivity && body.id === target && <CometActivity body={body} activity={body.cometActivity} lightOffset={illumination[body.id].offset} />}
             {body.kind === 'star' ? (
               <group quaternion={motions[body.id].orientation}>
                 <pointLight intensity={1.9} decay={0} />

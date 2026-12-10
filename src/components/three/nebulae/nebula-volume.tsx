@@ -23,8 +23,8 @@ import { ngc346Density } from './ngc-346-density';
 import { jewelBugDensity } from './jewel-bug-density';
 import { windBubbleDensity, oxygenRemnantDensity } from './wind-and-oxygen-density';
 import { quintetDensity } from '../galaxies/quintet-density';
-import { starFormingCavityDensity, embeddedStellarNurseryDensity, stellarNurseryOutflowsDensity } from './stellar-cloud-density';
-import { galaxyMergerDensity, tidalPairDensity, bridgedRingPairDensity } from '../galaxies/merger-density';
+import { starFormingCavityDensity, embeddedStellarNurseryDensity, stellarNurseryOutflowsDensity, tiltedNebulaRingsDensity } from './stellar-cloud-density';
+import { galaxyMergerDensity, tidalPairDensity, bridgedRingPairDensity, tidalTailPairDensity } from '../galaxies/merger-density';
 import { protostarBowsDensity, symbioticOutflowDensity } from './stellar-outflow-density';
 import { betelgeusePlumeDensity } from '../stellar/betelgeuse-plume';
 import { STELLAR_WIND_FADE, STELLAR_WIND_RADIUS, rigelWindDensity, solarWindDensity } from '../stellar/stellar-wind-density';
@@ -167,6 +167,7 @@ const densityByShape = {
   'bipolar-jet': bipolarJetDensity,
   'shocked-shell': shockedShellDensity,
   'southern-ring': southernRingDensity,
+  'tilted-nebula-rings': tiltedNebulaRingsDensity,
   'dust-spiral': apepDustDensity,
   'episodic-dust-shell': episodicDustShellDensity,
   'dense-molecular-cloud': denseMolecularCloudDensity,
@@ -194,6 +195,7 @@ const densityByShape = {
   merger: galaxyMergerDensity,
   'tidal-pair': tidalPairDensity,
   'bridged-ring-pair': bridgedRingPairDensity,
+  'tidal-tail-pair': tidalTailPairDensity,
   'symbiotic-outflow': symbioticOutflowDensity,
   'protostar-bows': protostarBowsDensity,
   'betelgeuse-plume': betelgeusePlumeDensity,

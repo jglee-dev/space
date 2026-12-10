@@ -15,6 +15,7 @@ import { ross128 } from './ross-128';
 import { sirius } from './sirius';
 import { arScorpii } from './ar-scorpii';
 import { solarSystem } from './solar-system';
+import { wasp107 } from './wasp-107';
 import { trappist1 } from './trappist-1';
 
 // 첫 항목이 기본 항성계
@@ -27,6 +28,7 @@ export const systems: readonly StarSystem[] = [
   ross128,
   procyon,
   trappist1,
+  wasp107,
   gliese12,
   lhs1140,
   pegasi51,

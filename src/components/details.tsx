@@ -254,9 +254,17 @@ export function BodyDetails({ system, body, onSelect, onClose }: { system: StarS
         </p>
       )}
       {body.note && <p>{catalogText(body.note)}</p>}
+      {body.observation && (
+        <figure className={styles.systemObservation}>
+          <a href={body.observation.source.href}>
+            <Image unoptimized src={body.observation.file} alt={catalogText(body.observation.alt)} width={body.observation.width} height={body.observation.height} />
+          </a>
+          <figcaption>{catalogText(body.observation.caption)}</figcaption>
+        </figure>
+      )}
       <SizeComparison systemId={system.id} body={body} />
       <ModelNotes>{t('details.systemModelScale')}</ModelNotes>
-      <DetailSources sources={systemDistance ? [...body.sources, systemDistance.source] : body.sources} />
+      <DetailSources sources={[...body.sources, ...(systemDistance ? [systemDistance.source] : []), ...(body.observation ? [body.observation.source] : [])]} />
     </DetailPanel>
   );
 }

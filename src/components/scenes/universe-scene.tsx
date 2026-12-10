@@ -74,6 +74,7 @@ const volumeCamera: Record<DistantVolumeModel['shape'], [number, number, number]
   quintet: [0.36, 0.46, 15.8],
   merger: [0.32, 0.36, 12.5],
   'tidal-pair': [0.32, 0.36, 13.8],
+  'tidal-tail-pair': [0.32, 0.36, 13.8],
   'bridged-ring-pair': [0.32, 0.36, 13.8],
 };
 const RADIUS = observableUniverse.radiusMillionLightYears;

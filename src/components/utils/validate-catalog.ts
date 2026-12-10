@@ -92,6 +92,17 @@ function checkRelationships() {
           `${location}: trajectory needs 2+ finite samples in time order`,
         );
       }
+      if (body.observation) {
+        const { file, width, height } = body.observation;
+        requireValue(/^\/textures\/.*\.webp$/.test(file) && Number.isInteger(width) && width > 0 && Number.isInteger(height) && height > 0, `${location}: invalid observation image`);
+      }
+      if (body.cometActivity) {
+        const { fadeStartAu, fadeEndAu } = body.cometActivity;
+        requireValue(
+          body.kind === 'small-body' && body.orbit && Number.isFinite(fadeStartAu) && Number.isFinite(fadeEndAu) && fadeStartAu > 0 && fadeEndAu > fadeStartAu,
+          `${location}: invalid comet activity`,
+        );
+      }
       if (body.shapeModelExposure !== undefined) {
         requireValue(body.shapeModel && Number.isFinite(body.shapeModelExposure) && body.shapeModelExposure > 0, `${location}: shapeModelExposure needs a model and a positive exposure`);
       }

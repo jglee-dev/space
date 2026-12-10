@@ -105,3 +105,22 @@ export const stellarNurseryOutflowsDensity = /* glsl */ `
     return vec4(color, gas * mask);
   }
 `;
+
+export const tiltedNebulaRingsDensity = /* glsl */ `
+  vec4 density(vec3 p) {
+    vec3 axis = normalize(vec3(0.52, 0.64, 0.56));
+    float height = dot(p, axis);
+    float radial = length(p - height * axis);
+    float fine = noise(p * 39.0);
+    float coarse = noise(p * 9.0);
+    float offset = (radial - 0.53 - 0.055 * (coarse - 0.5)) / 0.095;
+    float layers = (abs(height) - 0.31) / 0.097;
+    float rings = exp(-offset * offset - layers * layers) * (1.4 + 5.1 * fine);
+    vec3 q = p * vec3(1.11, 1.00, 1.32);
+    float shellR = (length(q) - 0.48 + 0.11 * coarse) / 0.13;
+    float shell = exp(-shellR * shellR) * (0.25 + 2.3 * coarse);
+    vec3 base = (rings * mix(vec3(0.43, 0.52, 0.9), vec3(1.0, 0.62, 0.31), fine) + shell * vec3(0.82, 0.19, 0.27)) / max(rings + shell, 0.001);
+    vec3 image = observeVolume(p, 0.5 + 0.54 * observedPlane(p, p.z), 1.4, base);
+    return vec4(mix(base, image * 1.42, mapped ? 0.60 : 0.0), (rings + shell) * (1.0 - smoothstep(0.78, 0.99, length(p))));
+  }
+`;

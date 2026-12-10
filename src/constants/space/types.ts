@@ -60,6 +60,8 @@ export type Body = {
   rings?: readonly Ring[];
   ringMap?: { file: string; inner: number; outer: number };
   shapeModel?: string;
+  cometActivity?: { fadeStartAu: number; fadeEndAu: number };
+  observation?: SystemObservation;
   /** Display exposure multiplier for embedded materials in an observed GLB. */
   shapeModelExposure?: number;
   /** shapeModel 좌표의 axis 를 늘 target(같은 계에서 먼저 나오는 천체 id)으로 향하게 한다 — 예: 망원경 차양막은 태양, 탐사선 고이득 안테나는 지구. 있으면 자전 대신 이 방향을 따른다. */
@@ -121,6 +123,8 @@ export type SkyEvent = {
 /** [J2000 이후 날수, 일심 황도(J2000) x, y, z(AU)]. */
 export type TrajectorySample = readonly [number, number, number, number];
 
+type SystemObservation = { file: string; width: number; height: number; alt: CatalogText; caption: CatalogText; source: Source };
+
 export type StarSystem = {
   id: string;
   aliases?: readonly string[];
@@ -138,7 +142,7 @@ export type StarSystem = {
   wideOverview?: { distance: number; label: CatalogText };
   summary?: CatalogText;
   protoplanetaryDisk?: { color: string; bands: readonly { radiusAu: number; widthAu: number; opacity: number }[] };
-  observation?: { file: string; width: number; height: number; alt: CatalogText; caption: CatalogText; source: Source };
+  observation?: SystemObservation;
   neighborhood?: { distanceLightYears: number; rightAscension: number; declination: number; source: Source };
   galacticPath?: { radialAmplitudeKpc: number; minRadiusKpc?: number; periodYears: number; color: string; source: Source };
   /** 바깥 구역(예: 해왕성 너머·카이퍼대). 소속 천체는 region: 'outer'. */
@@ -278,6 +282,7 @@ export type FeaturedObject = {
       | 'bipolar-jet'
       | 'shocked-shell'
       | 'southern-ring'
+      | 'tilted-nebula-rings'
       | 'dust-spiral'
       | 'episodic-dust-shell'
       | 'dense-molecular-cloud'
@@ -373,7 +378,12 @@ export type ObservableUniverse = {
 };
 
 /** 원거리 은하의 관측 영상 기반 3D 볼륨 — shape 가 밀도 모형과 카메라 구도를, note 가 정보 패널 설명을 정한다. */
-export type DistantVolumeModel = { file: string; shape: 'cartwheel' | 'quintet' | 'merger' | 'tidal-pair' | 'bridged-ring-pair'; note?: CatalogText; annotations?: readonly ObservationAnnotation[] };
+export type DistantVolumeModel = {
+  file: string;
+  shape: 'cartwheel' | 'quintet' | 'merger' | 'tidal-pair' | 'bridged-ring-pair' | 'tidal-tail-pair';
+  note?: CatalogText;
+  annotations?: readonly ObservationAnnotation[];
+};
 
 type DistantObjectFields = {
   id: string;

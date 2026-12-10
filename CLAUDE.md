@@ -36,6 +36,7 @@ pnpm build
   - `scenes/` — WebGL 장면(`system`·`galaxy`·`neighborhood`·`local-group`·`featured-object`·`universe`), `ssr:false` 로만 로드. 새 장면은 Canvas 안에 `<KeyboardOrbitControls />`(방향키 회전·+/− 확대)를 두고 OrbitControls 에 `makeDefault` 를 준다. 줌 전환(onEnd)의 확대·축소 판정은 `utils/zoom.ts` 의 `zoomedIn`·`zoomedOut` 으로 한다(회전만 해도 생기는 부동소수 오차를 무시).
   - 관측 가능한 우주 지도는 관측 위치에 천체 유형별 입체 모형을 표시하고 화면 크기에 따라 표시량을 조절한다.
   - 원거리 지도와 국부은하군 지도는 모형의 클릭 후보를 모아 겹친 천체 선택 목록을 연다. 작은 모형은 강착원반·성단의 볼륨 샘플 수를 낮추거나 단순 광도 분포로 그린다.
+  - 혜성은 `cometActivity`의 태양 거리 범위에 따라 코마와 반태양 방향의 꼬리를 표시한다. `Body.observation`은 천체 상세에 관측 영상이나 스펙트럼을 연결한다.
   - 원반이 있는 항성계는 원반 고리 모형과 관측 영상을 나란히 제공한다. 디디모스·디모르포스의 형상 GLB는 NASA PDS의 DART 파생 OBJ(v003·v004)에서 축을 변환한 것이다.
   - 관측 영상이 지정된 펄서 상세는 중심 광원과 관측 기반 입자 바람 볼륨을 사용한다.
   - 관측 사진이 있는 성운·잔해 및 원거리 볼륨 상세 패널은 사진과 회전 가능한 모형을 비교하고 `ObservationViewReset`으로 관측 기준 구도를 복원할 수 있다. 제트의 비교 사진은 `accretionDisk.jet.observation` 에 출처와 함께 둔다. EHT 비교는 기존 관측 텍스처를 쓰고 모형 기본 구도를 복원한다. 관측 원반은 항성계의 `initialView`와 개요 거리로 복원한다.
