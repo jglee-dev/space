@@ -144,6 +144,7 @@ export type Galaxy = {
   /** 국부은하군 장면에서 원반의 X축 기울기(라디안). */
   diskTilt?: number;
   /** blendProcedural: 상세 원반에서 관측 이미지 위에 절차 생성 은하를 겹쳐 그린다. */
+  volumeObservation?: { file: string; shape: 'sombrero' };
   diskObservation?: { file: string; previewFile?: string; center: readonly [number, number]; span: readonly [number, number]; rotation?: number; blendProcedural?: boolean };
   /** 형태(morphology) 기본값 위에 덮어쓰는 원반 모형 값. */
   structure?: Partial<GalaxyStructure>;
@@ -217,6 +218,7 @@ export type FeaturedObject = {
     | 'pulsar'
     | 'neutron-star'
     | 'magnetar'
+    | 'compact-merger'
     | 'supergiant';
   galaxyId?: string;
   parentObjectId?: string;
@@ -231,7 +233,7 @@ export type FeaturedObject = {
   observationImage?: {
     file: string;
     telescope?: 'hubble' | 'chandra' | 'eso';
-    shape: 'crab' | 'ring' | 'pillars' | 'ejecta' | 'nursery' | 'hourglass' | 'bipolar-jet' | 'shocked-shell' | 'southern-ring' | 'dust-spiral' | 'edge-on-disk' | 'homunculus' | 'light-echo' | 'cats-eye' | 'debris-disk' | 'vela-wind' | 'butterfly' | 'horsehead' | 'wolf-rayet-ejecta' | 'tycho-shell' | 'helix' | 'sn-1006-shell' | 'ngc-346-ridges' | 'jewel-bug' | 'wind-bubble' | 'oxygen-remnant' | 'symbiotic-outflow' | 'protostar-bows';
+    shape: 'crab' | 'ring' | 'pillars' | 'ejecta' | 'nursery' | 'hourglass' | 'bipolar-jet' | 'shocked-shell' | 'southern-ring' | 'dust-spiral' | 'edge-on-disk' | 'homunculus' | 'light-echo' | 'cats-eye' | 'debris-disk' | 'vela-wind' | 'butterfly' | 'horsehead' | 'wolf-rayet-ejecta' | 'tycho-shell' | 'helix' | 'sn-1006-shell' | 'ngc-346-ridges' | 'jewel-bug' | 'wind-bubble' | 'oxygen-remnant' | 'symbiotic-outflow' | 'protostar-bows' | 'veil-filaments' | 'cosmic-cliffs' | 'crescent-shell' | 'dust-rings' | 'stellar-nursery-wall' | 'nova-bubble' | 'collimated-protostar';
   };
   photosphere?: { dark: string; bright: string; cellScale: number };
   expansionPerYear?: number;
@@ -250,6 +252,15 @@ export type FeaturedObject = {
   stellarWind?: { shape: 'betelgeuse-plume' | 'rigel-wind'; warm: boolean };
   /** 빔 대신 회전하는 열 반점 표면으로 그리는 중성자별. */
   thermalSurface?: boolean;
+  hotspotModel?: 'crescent';
+  pulseModel?: 'radio-burst' | 'dual-band';
+  compactModel?:
+    | { kind: 'jet-outburst'; approaching: number; receding: number }
+    | { kind: 'dust-echo'; centralBody: 'black-hole' | 'neutron-star'; layers: readonly number[] }
+    | { kind: 'dormant-orbit'; eccentricity: number; massRatio: number }
+    | { kind: 'transition' }
+    | { kind: 'pulsar-binary' }
+    | { kind: 'merger' };
   /** 항성 상세 모델 카메라 거리. 없으면 photosphere 유무로 정한다. */
   modelCameraDistance?: number;
   accretionDisk?: AccretionDisk;
@@ -312,6 +323,6 @@ export type DistantObject = DistantObjectFields & (
   | { kind: 'early-galaxy'; ultravioletHalfLightRadiusParsecs: number }
   | { kind: 'ring-galaxy'; observationImage: string }
   | { kind: 'galaxy-group'; observationImage: string }
-  | { kind: 'galaxy-cluster'; clusterModel: 'pandora' | 'bullet' | 'macs-j0416' }
-  | { kind: 'galaxy-merger'; observationImage: string }
+  | { kind: 'galaxy-cluster'; clusterModel: 'pandora' | 'bullet' | 'macs-j0416' | 'abell-s1063' | 'abell-370' }
+  | { kind: 'galaxy-merger'; observationImage: string; mergerModel?: 'tidal-bridge' | 'dusty-pair' }
 );

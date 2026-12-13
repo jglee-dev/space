@@ -411,7 +411,9 @@ export function NeighborhoodDetails() {
   );
 }
 
-export function FeaturedObjectDetails({ object }: { object: FeaturedObject }) {
+export function FeaturedObjectDetails({ object, compactSeek, onCompactSeek }: {
+  object: FeaturedObject; compactSeek?: number; onCompactSeek?: (phase?: number) => void;
+}) {
   const { t, catalogText, number, measurement } = useLanguage();
   const radiusRatio = object.radiusSolar ?? (object.radiusKm === undefined ? undefined : object.radiusKm / SOLAR_RADIUS_KM);
   return (
@@ -433,13 +435,27 @@ export function FeaturedObjectDetails({ object }: { object: FeaturedObject }) {
         )}
         {object.blackHoleMassSolar !== undefined && (
           <DataRow label={t('details.estimatedBlackHoleMass')}>
-            {object.kind === 'x-ray-binary'
+            {object.kind === 'x-ray-binary' || object.blackHoleMassSolar < 1e6
               ? `${number(object.blackHoleMassSolar, 1)} M☉`
               : t('details.solarMassHundredMillions', [measurement(object.blackHoleMassSolar, 1e8)])}
           </DataRow>
         )}
       </dl>
       <p>{catalogText(object.description)}</p>
+      {object.compactModel && onCompactSeek && (
+        <>
+          <label>
+            {t('details.compactPlaybackPosition')}
+            <input type="range" min={0} max={100} step={1} value={Math.round((compactSeek ?? 0) * 100)}
+              onChange={(event) => onCompactSeek(event.currentTarget.valueAsNumber / 100)} />
+          </label>
+          {compactSeek !== undefined && <button type="button" onClick={() => onCompactSeek()}>{t('details.compactResume')}</button>}
+          {object.compactModel.kind === 'merger' && compactSeek !== undefined && (
+            <p>{t(compactSeek < 0.63 ? 'details.compactInspiral' : 'details.compactKilonova')}</p>
+          )}
+          <p>{t('details.compactIllustration')}</p>
+        </>
+      )}
       {object.observationImage && <p>{t(object.observationImage.telescope === 'hubble' ? 'details.hubbleObservationVolume'
         : object.observationImage.telescope === 'chandra' ? 'details.chandraObservationVolume'
           : object.observationImage.telescope === 'eso' ? 'details.esoObservationVolume' : 'details.nebulaObservationVolume')}</p>}
@@ -470,7 +486,7 @@ export function FeaturedObjectDetails({ object }: { object: FeaturedObject }) {
       {object.variabilityDays !== undefined && <p>{t('details.variabilityPeriod', [number(object.variabilityDays, 0)])}</p>}
       {object.expansionPerYear !== undefined && <p>{t('details.expansionModel', [t(object.kind === 'ring-remnant' ? 'details.centralEjecta' : 'details.nebula')])}</p>}
       {object.kind !== 'x-ray-binary' && <ModelNotes>
-        {object.kind === 'black-hole' && <>{t('details.blackHoleLensing')} </>}
+        {object.kind === 'black-hole' && !object.compactModel && <>{t('details.blackHoleLensing')} </>}
         {t(
           object.kind === 'open-cluster' || object.kind === 'globular-cluster'
             ? 'details.clusterModelScale'
@@ -560,7 +576,7 @@ export function UniverseDetails({ object, showCounterjet, onCounterjetChange, cl
             ))}
           </div>
         </>
-      ) : <p>{t(object.clusterModel === 'macs-j0416' ? 'details.macsModel' : 'details.pandoraModel')}</p>)}
+      ) : <p>{t(object.clusterModel === 'pandora' ? 'details.pandoraModel' : 'details.macsModel')}</p>)}
       <ModelNotes>
         {object.kind === 'quasar' ? t('details.accretionModel') : t('details.galaxyModel')} {object.kind === 'quasar' && <>{t('details.blackHoleLensing')} </>}{t(object.observationScale ? 'details.calibratedGalaxyScale' : 'details.cosmicModelScale')}
       </ModelNotes>

@@ -14,6 +14,7 @@ import { GalaxyObservationDisk } from '../three/galaxies/galaxy-observation-disk
 import { galaxyObservationPoints } from '../three/galaxies/galaxy-observation-points';
 import { useSurfaceMap } from '../three/shared/use-surface-map';
 import { GalaxyPreview } from '../three/galaxies/galaxy-preview';
+import { NebulaVolume } from '../three/nebulae/nebula-volume';
 import { galaxyParticles } from '../three/galaxies/galaxy-structure';
 import { ProceduralGalaxy } from '../three/galaxies/procedural-galaxy';
 import { RamPressureTail } from '../three/galaxies/ram-pressure-tail';
@@ -68,12 +69,15 @@ const groupExitFor = (defaultRadius: number) => Math.max(LOCAL_GROUP_EXIT_KPC, d
 
 function GalaxyDisk({ galaxy, compact }: { galaxy: Galaxy; compact: boolean }) {
   const observation = galaxy.diskObservation;
+  const volume = compact ? undefined : galaxy.volumeObservation;
+  const volumeTexture = useSurfaceMap(volume?.file);
   const diffuse = !observation && galaxy.morphology?.includes('irregular');
   const texture = useSurfaceMap(compact ? observation?.previewFile : observation?.file);
   const points = useMemo(() => {
+    if (volume) return undefined;
     if (texture && observation) return galaxyObservationPoints(texture, observation, galaxy.modelRadiusKpc, compact ? 1400 : 12_000);
     return galaxyParticles(galaxy, compact ? 1400 : 24_000);
-  }, [texture, observation, galaxy, compact]);
+  }, [texture, observation, galaxy, compact, volume]);
   const disk = useRef<Points>(null);
   const position = useMemo(() => new Vector3(), []);
   useFrame(({ camera, size }) => {
@@ -93,7 +97,8 @@ function GalaxyDisk({ galaxy, compact }: { galaxy: Galaxy; compact: boolean }) {
   });
   return (
     <group rotation-x={galaxy.diskTilt ?? 0}>
-      {(!observation || (!compact && observation.blendProcedural)) && (
+      {volume && <NebulaVolume texture={volumeTexture} radius={galaxy.modelRadiusKpc} shape={volume.shape} />}
+      {!volume && (!observation || (!compact && observation.blendProcedural)) && (
         <ProceduralGalaxy galaxy={galaxy} compact={compact} opacity={texture ? 0.48 : 1} blendObservation={!!texture} />
       )}
       {!compact && galaxy.ramPressureTail && (

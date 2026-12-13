@@ -14,6 +14,9 @@ import { windBubbleDensity, oxygenRemnantDensity } from './wind-and-oxygen-densi
 import { quintetDensity } from '../galaxies/quintet-density';
 import { galaxyMergerDensity } from '../galaxies/merger-density';
 import { protostarBowsDensity, symbioticOutflowDensity } from './stellar-outflow-density';
+import { cosmicCliffs, crescentShell, veilFilaments } from './filament-nebula-density';
+import { collimatedProtostarDensity, dustRingsDensity, novaBubbleDensity, stellarNurseryWallDensity } from './observed-nebula-density';
+import { dustyPairDensity, sombreroDensity, tidalBridgeDensity } from '../galaxies/observed-galaxy-density';
 import { betelgeusePlumeDensity } from '../stellar/betelgeuse-plume';
 import { STELLAR_WIND_FADE, STELLAR_WIND_RADIUS, rigelWindDensity, solarWindDensity } from '../stellar/stellar-wind-density';
 import { spatialNoise } from '../shared/shaders';
@@ -180,6 +183,16 @@ const densityByShape = {
   merger: galaxyMergerDensity,
   'symbiotic-outflow': symbioticOutflowDensity,
   'protostar-bows': protostarBowsDensity,
+  'veil-filaments': veilFilaments,
+  'cosmic-cliffs': cosmicCliffs,
+  'crescent-shell': crescentShell,
+  'collimated-protostar': collimatedProtostarDensity,
+  'dust-rings': dustRingsDensity,
+  'nova-bubble': novaBubbleDensity,
+  'stellar-nursery-wall': stellarNurseryWallDensity,
+  sombrero: sombreroDensity,
+  'tidal-bridge': tidalBridgeDensity,
+  'dusty-pair': dustyPairDensity,
   'betelgeuse-plume': betelgeusePlumeDensity,
   'rigel-wind': rigelWindDensity,
   'solar-wind': solarWindDensity,
@@ -228,7 +241,7 @@ function fragment(shape: NebulaVolumeShape, preview: boolean) {
     ` : ''}
     if (end <= start) discard;
 
-    const int steps = ${preview ? 28 : shape === 'quintet' || shape === 'butterfly' || shape === 'light-echo' || shape === 'horsehead' || shape === 'tycho-shell' || shape === 'sn-1006-shell' || shape === 'wolf-rayet-ejecta' ? 64 : shape === 'cats-eye' ? 54 : 44};
+    const int steps = ${preview ? 28 : shape === 'dusty-pair' || shape === 'quintet' || shape === 'butterfly' || shape === 'light-echo' || shape === 'horsehead' || shape === 'tycho-shell' || shape === 'sn-1006-shell' || shape === 'wolf-rayet-ejecta' ? 64 : shape === 'cats-eye' ? 54 : 44};
     float stepSize = (end - start) / float(steps);
     vec3 accumulated = vec3(0.0);
     float transmission = 1.0;
@@ -290,7 +303,7 @@ export function NebulaVolume({ texture, radius, shape, preview = false, paused =
       mesh.current.visible = visibility > 0;
       material.current.uniforms.visibility.value = visibility;
       material.current.uniforms.motion.value = motion.current;
-    } else if (!preview && (shape === 'bipolar-jet' || shape === 'shocked-shell' || shape === 'dust-spiral' || shape === 'edge-on-disk' || shape === 'light-echo' || shape === 'vela-wind' || shape === 'symbiotic-outflow' || shape === 'protostar-bows')) {
+    } else if (!preview && (shape === 'bipolar-jet' || shape === 'shocked-shell' || shape === 'dust-spiral' || shape === 'edge-on-disk' || shape === 'light-echo' || shape === 'vela-wind' || shape === 'symbiotic-outflow' || shape === 'protostar-bows' || shape === 'collimated-protostar')) {
       if (!paused) {
         const elapsed = motion.current + Math.min(delta, 0.1) * rate;
         if (shape === 'shocked-shell') motion.current = Math.min(elapsed, 18);

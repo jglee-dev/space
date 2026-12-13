@@ -67,7 +67,8 @@ export function createSearchCatalog(systems: readonly StarSystem[]) {
                       ? 'search.starCluster'
                       : kind === 'planetary-nebula'
                         ? 'search.planetaryNebula'
-                        : kind === 'x-ray-binary' ? 'details.xRayBinary' : 'navigation.featuredObjects',
+                          : kind === 'x-ray-binary' ? 'details.xRayBinary'
+                            : kind === 'compact-merger' ? 'details.compactMerger' : 'navigation.featuredObjects',
         aliases: [id, ...aliases],
       }),
     ),

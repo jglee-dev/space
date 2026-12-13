@@ -52,6 +52,7 @@ export function FeaturedObjectPreview({ object, focused, playbackTime, simulatio
   const texture = useSurfaceMap(image?.file, focused);
   const distance = featuredOverviewDistanceKpc(object);
 
+  if (object.compactModel) return <CompactObjectPreview object={object} diameter={distance * 0.26} />;
   if (object.clusterModel === 'pleiades') return <PleiadesCluster radius={distance * 0.13} preview />;
   if (object.kind === 'globular-cluster') return <GlobularCluster radius={distance * 0.10} profile={object.clusterModel} preview />;
   if (object.kind === 'x-ray-binary' && playbackTime && simulationDays) {

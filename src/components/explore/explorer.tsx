@@ -125,6 +125,7 @@ export function Explorer() {
   const [showCenterPolarization, setShowCenterPolarization] = useState(false);
   const [showCounterjet, setShowCounterjet] = useState(false);
   const [showSuperclusterFlows, setShowSuperclusterFlows] = useState(false);
+  const [compactScrub, setCompactScrub] = useState<{ id: string; phase: number }>();
   const [clusterLayer, setClusterLayer] = useState<ClusterLayer>('galaxies');
   const groupView = pathname === LOCAL_GROUP_PATH;
   const pathGalaxy = galaxies.find(({ id }) => pathname === galaxyPath(id));
@@ -160,10 +161,11 @@ export function Explorer() {
     (wheelView ? wheelView.scene === 'galaxy' : viewParam === 'galaxy' || targetParam === milkyWay.center.id || (!!pathGalaxy && !systemParam && !targetParam && !viewParam));
   const focusGalacticCenter = galaxyView && targetParam === milkyWay.center.id;
   const focusBlackHole = focusGalacticCenter && (centerZoom?.close ?? true);
-  const animatedAccretion = distantObject?.kind === 'quasar' || featuredObject?.kind === 'black-hole'
+  const compactSeek = compactScrub?.id === featuredObject?.id ? compactScrub?.phase : undefined;
+  const animatedAccretion = distantObject?.kind === 'quasar' || featuredObject?.kind === 'black-hole' || !!featuredObject?.compactModel
     || featuredObject?.kind === 'x-ray-binary' || (extraView && galaxyObjects.find(({ id }) => id === focus)?.kind === 'black-hole');
   const featuredShape = featuredObject?.observationImage?.shape;
-  const animatedFeaturedVolume = !!featuredObject?.stellarWind || featuredShape === 'bipolar-jet' || featuredShape === 'shocked-shell' || featuredShape === 'dust-spiral' || featuredShape === 'edge-on-disk' || featuredShape === 'light-echo';
+  const animatedFeaturedVolume = !!featuredObject?.stellarWind || featuredShape === 'bipolar-jet' || featuredShape === 'shocked-shell' || featuredShape === 'dust-spiral' || featuredShape === 'edge-on-disk' || featuredShape === 'light-echo' || featuredShape === 'collimated-protostar';
   const heading = region
     ? association
       ? association.name
@@ -410,6 +412,7 @@ export function Explorer() {
           />
         ) : featuredObject ? (
           <FeaturedObjectScene
+            compactSeek={compactSeek}
             key={featuredObject.id}
             object={featuredObject}
             reportDistance={reportDistance}
@@ -703,7 +706,8 @@ export function Explorer() {
         ) : universeView ? (
           <UniverseDetails object={distantObject} showCounterjet={showCounterjet} onCounterjetChange={setShowCounterjet} clusterLayer={clusterLayer} onClusterLayerChange={setClusterLayer} />
         ) : featuredObject ? (
-          <FeaturedObjectDetails object={featuredObject} />
+          <FeaturedObjectDetails object={featuredObject} compactSeek={compactSeek}
+            onCompactSeek={(phase) => setCompactScrub(phase === undefined ? undefined : { id: featuredObject.id, phase })} />
         ) : groupView ? (
           <LocalGroupDetails focus={activeGalaxy} />
         ) : extraView ? (

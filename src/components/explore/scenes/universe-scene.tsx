@@ -17,6 +17,7 @@ import { CosmicMapMarkers, type CosmicMapMarker } from '../three/maps/cosmic-map
 import { GalaxyPreview } from '../three/galaxies/galaxy-preview';
 import { CosmicBackground } from '../three/maps/cosmic-background';
 import { SurveyCluster } from '../three/galaxies/pandora-cluster';
+import { WebbDiffraction } from '../three/galaxies/webb-diffraction';
 import { BulletCluster } from '../three/galaxies/bullet-cluster';
 import type { ClusterLayer } from '@/constants/space';
 import { DistanceRings } from '../three/maps/distance-rings';
@@ -264,7 +265,7 @@ function DistantGalaxyModel({ object, onExit, clusterLayer, reportDistance }: { 
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const initialDistance = useRef(0);
   const volumeShape = object.kind === 'ring-galaxy' ? 'cartwheel'
-    : object.kind === 'galaxy-group' ? 'quintet' : object.kind === 'galaxy-merger' ? 'merger' : undefined;
+    : object.kind === 'galaxy-group' ? 'quintet' : object.kind === 'galaxy-merger' ? object.mergerModel ?? 'merger' : undefined;
   const texture = useSurfaceMap('observationImage' in object ? object.observationImage : undefined);
   useFrame(({ camera, size }) => {
     const scale = object.observationScale;
@@ -299,6 +300,7 @@ function DistantGalaxyModel({ object, onExit, clusterLayer, reportDistance }: { 
           <pointsMaterial color={object.color} size={0.043} transparent opacity={0.38} depthWrite={false} blending={AdditiveBlending} />
         </points>
       ) : volumeShape && <NebulaVolume texture={texture} radius={DISTANT_VOLUME_RADIUS} shape={volumeShape} />}
+      {volumeShape === 'dusty-pair' && <WebbDiffraction />}
       <OrbitControls
         ref={controls}
         enablePan={false}

@@ -2,12 +2,14 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import { AdditiveBlending, CatmullRomCurve3, Color, Vector3, type ShaderMaterial } from 'three';
 import { spatialNoise, surfaceVertex } from '../shared/shaders';
+import { beamFragment, beamVertex } from './compact-binary-materials';
 
 const crust = /* glsl */ `
   varying vec3 surface;
   varying vec3 viewDirection;
   varying vec3 viewNormal;
   uniform float phase;
+  uniform bool blueProfile;
   ${spatialNoise}
   void main() {
     vec3 p = normalize(surface);
@@ -21,6 +23,11 @@ const crust = /* glsl */ `
     color *= 0.62 + 0.38 * sqrt(facing);
     color += vec3(0.20, 0.28, 0.64) * pow(1.0 - facing, 4.0) * 0.55;
     color = mix(color, vec3(1.0, 0.67, 0.42), cap * (0.66 + 0.19 * sin(phase)));
+    if (blueProfile) {
+      vec3 blue = mix(vec3(0.015, 0.062, 0.22), vec3(0.14, 0.48, 0.93), grain);
+      blue += vec3(0.07, 0.25, 0.54) * (ridge * 0.38 + pow(1.0 - facing, 3.5));
+      color = mix(blue * (0.67 + 0.33 * facing), vec3(0.64, 0.91, 1.0), cap * (0.61 + 0.21 * sin(phase)));
+    }
     gl_FragColor = vec4(color, 1.0);
     #include <colorspace_fragment>
   }
@@ -46,20 +53,23 @@ const fieldFragment = /* glsl */ `
   }
 `;
 
-export function MagnetarSurface({ color, paused }: { color: string; paused: boolean }) {
+export function MagnetarSurface({ color, paused, blueProfile = false }: { color: string; paused: boolean; blueProfile?: boolean }) {
   const time = useRef(0);
   const materials = useRef<(ShaderMaterial | null)[]>([]);
-  const uniforms = useMemo(() => ({ phase: { value: 0 }, tint: { value: new Color(color) } }), [color]);
-  const field = useMemo(() => [1.60, 2.22, 2.87].flatMap((shell, ring) =>
+  const uniforms = useMemo(() => ({ phase: { value: 0 }, tint: { value: new Color(color) }, blueProfile: { value: blueProfile } }), [color, blueProfile]);
+  const beams = useMemo(() => ['#87e5ff', '#4487ff'].map((tint) => ({
+    phase: uniforms.phase, tint: { value: new Color(tint) },
+  })), [uniforms]);
+  const field = useMemo(() => (blueProfile ? [1.55, 2.10, 2.63, 3.12] : [1.60, 2.22, 2.87]).flatMap((shell, ring) =>
     Array.from({ length: 5 }, (_, index) => {
       const edge = Math.asin(Math.sqrt(1 / shell));
       return new CatmullRomCurve3(Array.from({ length: 37 }, (_, step) => {
         const theta = edge + step / 36 * (Math.PI - 2 * edge);
-        const longitude = index * Math.PI * 2 / 5 + 0.21 * ring + 0.58 * Math.cos(theta);
+        const longitude = index * Math.PI * 2 / 5 + 0.21 * ring + (blueProfile ? 0.13 : 0.58) * Math.cos(theta);
         const radius = shell * Math.sin(theta) ** 2;
         return new Vector3(radius * Math.sin(theta) * Math.cos(longitude), radius * Math.cos(theta), radius * Math.sin(theta) * Math.sin(longitude));
       }));
-    })), []);
+    })), [blueProfile]);
 
   useFrame((_, delta) => {
     if (!paused) time.current = (time.current + Math.min(delta, 0.1) * 2.9) % (2 * Math.PI);
@@ -79,6 +89,15 @@ export function MagnetarSurface({ color, paused }: { color: string; paused: bool
           <tubeGeometry args={[curve, 48, index < 5 ? 0.012 : 0.007, 5, false]} />
           <shaderMaterial ref={(material) => { materials.current[index + 1] = material; }} uniforms={uniforms} vertexShader={fieldVertex} fragmentShader={fieldFragment} transparent depthWrite={false} blending={AdditiveBlending} />
         </mesh>
+      ))}
+      {blueProfile && beams.map((beam, index) => (
+        <group key={index} rotation-z={index ? 0.42 : -0.09}>
+          <mesh position={[0, 1.95, 0]} raycast={() => {}}>
+            <cylinderGeometry args={[index ? 0.5 : 0.34, 0.055, 1.9, 32, 1, true]} />
+            <shaderMaterial uniforms={beam} vertexShader={beamVertex} fragmentShader={beamFragment}
+              transparent depthWrite={false} blending={AdditiveBlending} />
+          </mesh>
+        </group>
       ))}
     </>
   );

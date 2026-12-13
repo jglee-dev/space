@@ -17,4 +17,6 @@ export type * from './types';
 export { bulletMembers } from './bullet-survey';
 export { bulletWebbSources } from './bullet-webb-sources';
 export { macsImages, macsMembers } from './macs-j0416-survey';
+export { s1063Images, s1063Members } from './s1063-survey';
+export { a370Images, a370Members } from './abell-370-survey';
 export { distantObjects, featuredObjects, galaxies, galaxyAssociations, localGroup, milkyWay, observableUniverse, pandoraArcs, pandoraMembers, superclusters, systems };

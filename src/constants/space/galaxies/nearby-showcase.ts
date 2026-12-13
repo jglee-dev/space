@@ -43,6 +43,44 @@ export const whirlpoolMembers = [
 
 export const nearbyShowcase = [
   {
+    id: 'ngc-4993', name: 'NGC 4993', summary: message('catalog.compact.ngc4993'), superclusterId: 'virgo',
+    distanceKpc: 130 * KPC_PER_MLY, skyPosition: { rightAscension: 197.4487, declination: -23.3839 },
+    modelRadiusKpc: 14, morphology: 'dust-lane-elliptical', color: '#dcc3a7',
+    structure: { thickness: 0.55, axis: 0.73, core: 0.15, asymmetry: 0.21 },
+    sources: [{ label: 'NASA & ESA/Hubble · NGC 4993 and its kilonova', href: 'https://esahubble.org/images/heic1717c/' }],
+  },
+  {
+    id: 'm104', name: message('catalog.batch.m104.name'), title: 'M104 · NGC 4594',
+    aliases: ['Sombrero Galaxy', 'Messier 104', 'NGC 4594'], summary: message('catalog.batch.m104'), superclusterId: 'virgo',
+    distanceKpc: 30 * KPC_PER_MLY, skyPosition: { rightAscension: 189.9976, declination: -11.6231 },
+    modelRadiusKpc: 15, morphology: 'dust-lane-elliptical', color: '#ead8bd',
+    structure: { core: 0.18, thickness: 0.54, ring: 0.68 },
+    volumeObservation: { file: '/textures/galaxies/m104/webb.jpg', shape: 'sombrero' },
+    sources: [{ label: 'NASA, ESA, CSA, STScI · Webb Sombrero Galaxy', href: 'https://esawebb.org/images/sombrerogalaxy1/' }],
+  },
+  {
+    id: 'ngc-1300', name: 'NGC 1300', summary: message('catalog.batch.ngc1300'), superclusterId: 'virgo',
+    distanceKpc: 61 * KPC_PER_MLY, skyPosition: { rightAscension: 49.921, declination: -19.411 },
+    modelRadiusKpc: 17, morphology: 'barred-spiral', diskTilt: 0.34, color: '#e4ad7b',
+    structure: { winding: 1.85, bar: 0.59, core: 0.115, dust: 0.79 },
+    diskObservation: { file: '/textures/galaxies/ngc-1300/webb.jpg', previewFile: '/textures/galaxies/ngc-1300/webb.jpg',
+      center: [0.50, 0.50], span: [0.51, 0.51], blendProcedural: true },
+    sources: [
+      { label: 'NASA, ESA, CSA, STScI & PHANGS · Webb', href: 'https://esawebb.org/images/weic2403e/' },
+      { label: 'NASA Hubble · NGC 1300', href: 'https://science.nasa.gov/asset/hubble/barred-spiral-galaxy-ngc-1300/' },
+    ],
+  },
+  {
+    id: 'm74', name: message('catalog.filaments.m74.name'), title: 'M74 · NGC 628',
+    aliases: ['M 74', 'Messier 74', 'NGC 628', 'Phantom Galaxy'], summary: message('catalog.filaments.m74.summary'), superclusterId: 'virgo',
+    distanceKpc: 32 * KPC_PER_MLY, skyPosition: { rightAscension: 24.174, declination: 15.7836 },
+    modelRadiusKpc: 15, morphology: 'open-spiral', diskTilt: 0.15, color: '#bdabdf',
+    structure: { winding: 2.05, core: 0.11, dust: 0.63, asymmetry: 0.18 },
+    diskObservation: { file: '/textures/galaxies/m74/webb.jpg', previewFile: '/textures/galaxies/m74/webb.jpg',
+      center: [0.50, 0.50], span: [0.48, 0.48], blendProcedural: true },
+    sources: [{ label: 'ESA/Webb, NASA & CSA, J. Lee and the PHANGS-JWST Team', href: 'https://esawebb.org/images/potm2208a/' }],
+  },
+  {
     id: 'm94', name: 'M94 · NGC 4736', aliases: ['M 94', 'Messier 94', 'NGC 4736'],
     summary: message('catalog.next.m94.summary'), superclusterId: 'virgo',
     distanceKpc: 16 * KPC_PER_MLY, skyPosition: { rightAscension: 192.721, declination: 41.121 },

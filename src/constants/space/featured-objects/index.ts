@@ -1,5 +1,8 @@
 import type { FeaturedObject } from '../types';
+import { compactEvents } from './compact-events';
 import { rAquarii, hh46 } from './stellar-outflows';
+import { filamentNebulae } from './filament-nebulae';
+import { observedNebulae } from './observed-nebulae';
 import { pleiades, herculesCluster, omegaCentauri, tucanae47 } from './star-clusters';
 import { betaPictoris, betelgeuse, rigelA, uyScuti, wr124, apep, etaCarinae, v838Monocerotis } from './stars';
 import { j0740Pulsar, crabPulsar, rxJ1856, sgr1806, m87Star, velaPulsar, cygnusX1 } from './compact-objects';
@@ -28,6 +31,9 @@ import {
 } from './nebulae';
 
 export const featuredObjects: readonly FeaturedObject[] = [
+  ...compactEvents,
+  ...observedNebulae,
+  ...filamentNebulae,
   rAquarii,
   hh46,
   pleiades,

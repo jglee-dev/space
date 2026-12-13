@@ -15,8 +15,10 @@ import { surfaceVertex, supergiantFragment } from '../three/shared/shaders';
 import { NebulaVolume } from '../three/nebulae/nebula-volume';
 import { PleiadesCluster } from '../three/stellar/pleiades-cluster';
 import { GlobularCluster } from '../three/stellar/globular-cluster';
-import { neutronThermalFragment } from '../three/stellar/neutron-thermal-surface';
+import { crescentHotspotFragment, neutronThermalFragment } from '../three/stellar/neutron-thermal-surface';
 import { MagnetarSurface } from '../three/stellar/magnetar-surface';
+import { MagnetarPulses } from '../three/stellar/magnetar-pulses';
+import { CompactEventModel } from '../three/stellar/compact-event-model';
 import { useSurfaceMap } from '../three/shared/use-surface-map';
 import { StellarGlow } from '../three/stellar/stellar-glow';
 import { STELLAR_DETAIL_EXIT, STELLAR_WIND_RADIUS } from '../three/stellar/stellar-wind-density';
@@ -229,7 +231,7 @@ function Scene({ object, reportDistance, simulationDaysRef, accretionPlaybackTim
   const backgroundScale = Math.max(1, scale);
   const image = object.observationImage;
   const southernRing = image?.shape === 'southern-ring';
-  const centralRadius = object.kind === 'planetary-nebula' && !southernRing && image?.shape !== 'butterfly' ? scale * 0.047
+  const centralRadius = object.kind === 'planetary-nebula' && !southernRing && image?.shape !== 'butterfly' && image?.shape !== 'dust-rings' ? scale * 0.047
     : image?.shape === 'ejecta' ? 0.036
       : image?.shape === 'wolf-rayet-ejecta' ? scale * 0.088
         : image?.shape === 'light-echo' || image?.shape === 'homunculus' || image?.shape === 'debris-disk' || image?.shape === 'vela-wind' ? scale * 0.13 : 0;
@@ -255,6 +257,19 @@ function Scene({ object, reportDistance, simulationDaysRef, accretionPlaybackTim
       {globular && <GlobularCluster radius={object.extentLightYears * 0.50} profile={object.clusterModel} />}
       {object.kind === 'x-ray-binary' && <CygnusBinary disk={object.accretionDisk} size={object.extentLightYears} days={simulationDaysRef} time={accretionPlaybackTime} />}
       {image && <NebulaVolume texture={texture} radius={object.extentLightYears * (image.shape === 'crab' ? 0.71 : 0.61)} shape={image.shape} paused={paused} daysPerSecond={daysPerSecond} />}
+      {image?.shape === 'dust-rings' && (
+        <group>
+          <mesh position={[-scale * 0.09, scale * 0.025, 0]}>
+            <sphereGeometry args={[scale * 0.056, 16, 12]} />
+            <meshBasicMaterial color="#f8e5bf" />
+          </mesh>
+          <mesh position={[scale * 0.08, -scale * 0.014, -scale * 0.035]}>
+            <sphereGeometry args={[scale * 0.035, 16, 12]} />
+            <meshBasicMaterial color="#cfddff" />
+          </mesh>
+          <StellarGlow radius={scale * 0.15} color="#c1acff" />
+        </group>
+      )}
       {particles && <points scale={scale} visible={!image || image.shape === 'crab' || image.shape === 'ejecta'}>
         <bufferGeometry>
           <bufferAttribute attach="attributes-position" args={[particles.positions, 3]} />
@@ -330,6 +345,7 @@ function Scene({ object, reportDistance, simulationDaysRef, accretionPlaybackTim
 
 type Props = {
   object: FeaturedObject;
+  compactSeek?: number;
   reportDistance: ReportDistanceScale;
   simulationDaysRef: RefObject<number>;
   accretionPlaybackTime: RefObject<number>;
@@ -338,14 +354,14 @@ type Props = {
   onLeave: (direction: [number, number, number]) => void;
 };
 
-function StellarModel({ object, simulationDaysRef, daysPerSecond, paused, onLeave }: Props) {
+function StellarModel({ object, simulationDaysRef, accretionPlaybackTime, daysPerSecond, paused, onLeave }: Props) {
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const start = useRef(0);
   const beams = useRef<Group>(null);
   const surface = useRef<ShaderMaterial>(null);
   const brightness = useRef(1);
   const thermalSurface = object.thermalSurface;
-  const thermalUniforms = useMemo(() => ({ phase: { value: 0.65 } }), []);
+  const thermalUniforms = useMemo(() => ({ phase: { value: 0.65 }, exposure: { value: 0 } }), []);
   const { photosphere } = object;
   const magnetar = object.kind === 'magnetar';
   const surfaceUniforms = useMemo(
@@ -366,7 +382,11 @@ function StellarModel({ object, simulationDaysRef, daysPerSecond, paused, onLeav
   useFrame((_, delta) => {
     const days = simulationDaysRef.current;
     if (beams.current && !paused) beams.current.rotation.y = (beams.current.rotation.y + Math.min(delta, 0.1) * beamTurnsPerSecond * TAU) % TAU;
-    if (surface.current && thermalSurface && !paused) {
+    if (surface.current && object.hotspotModel === 'crescent' && spinPeriod) {
+      const uniforms = surface.current.uniforms;
+      uniforms.phase.value = ((days * 86400 / spinPeriod) % 1) * TAU;
+      if (!paused) uniforms.exposure.value = Math.min(TAU, naturalTurns * delta * TAU);
+    } else if (surface.current && thermalSurface && !paused) {
       const phase = surface.current.uniforms.phase;
       phase.value = (phase.value + Math.min(delta, 0.1) * beamTurnsPerSecond * TAU) % TAU;
     } else if (surface.current && pulsePeriod) {
@@ -381,7 +401,8 @@ function StellarModel({ object, simulationDaysRef, daysPerSecond, paused, onLeav
         <>
           <mesh>
             <sphereGeometry args={[1, 64, 40]} />
-            {thermalSurface ? <shaderMaterial ref={surface} uniforms={thermalUniforms} vertexShader={surfaceVertex} fragmentShader={neutronThermalFragment} />
+            {thermalSurface ? <shaderMaterial ref={surface} uniforms={thermalUniforms} vertexShader={surfaceVertex}
+              fragmentShader={object.hotspotModel === 'crescent' ? crescentHotspotFragment : neutronThermalFragment} />
               : surfaceUniforms ? <shaderMaterial ref={surface} uniforms={surfaceUniforms} vertexShader={surfaceVertex} fragmentShader={supergiantFragment} /> : <meshBasicMaterial color={object.color} />}
           </mesh>
           <StellarGlow radius={1} color={object.color} strength={thermalSurface ? 0.31 : photosphere ? 1.15 : 0.65} brightness={brightness} paused={paused || !photosphere} />
@@ -393,12 +414,13 @@ function StellarModel({ object, simulationDaysRef, daysPerSecond, paused, onLeav
           <StellarWindHalo warm={object.stellarWind.warm} />
         </>
       )}
+      {object.pulseModel === 'radio-burst' && spinPeriod && <MagnetarPulses mode={object.pulseModel} time={accretionPlaybackTime} period={spinPeriod} />}
       {spinPeriod && !thermalSurface && (
         <>
           <group ref={beams}>
             <group rotation-z={tilt}>
               {object.kind === 'magnetar' ? (
-                <MagnetarSurface color={object.color} paused={paused} />
+                <MagnetarSurface color={object.color} paused={paused} blueProfile={object.pulseModel === 'dual-band'} />
               ) : object.kind === 'neutron-star' ? (
                 <mesh position={[0, 0.98, 0]}>
                   <sphereGeometry args={[0.16, 24, 16]} />
@@ -438,6 +460,7 @@ function StellarModel({ object, simulationDaysRef, daysPerSecond, paused, onLeav
 export default function FeaturedObjectScene(props: Props) {
   const { t, catalogText } = useLanguage();
   const { object } = props;
+  const compactProfile = object.compactModel;
   const blackHole = object.kind === 'black-hole';
   const stellar = object.kind === 'pulsar' || object.kind === 'neutron-star' || object.kind === 'magnetar' || object.kind === 'supergiant';
   const distance = object.extentLightYears * (object.observationImage?.shape === 'hourglass' ? 2.15 : 1.75);
@@ -445,16 +468,18 @@ export default function FeaturedObjectScene(props: Props) {
     <CanvasBoundary>
       <Canvas
         camera={{
-          position: blackHole ? [5, 5.6, 13] : stellar ? [0, 1.5, object.modelCameraDistance ?? (object.photosphere ? 5.7 : 8)] : [distance * 0.023, distance * (object.kind === 'x-ray-binary' ? 0.38 : 0.063), distance],
+          position: compactProfile ? [0.45, compactProfile.kind === 'dust-echo' ? 1.25 : 3.4, 13] : blackHole ? [5, 5.6, 13] : stellar ? [0, object.hotspotModel === 'crescent' ? -2.7 : 1.5, object.modelCameraDistance ?? (object.photosphere ? 5.7 : 8)] : [distance * 0.023, distance * (object.kind === 'x-ray-binary' ? 0.38 : 0.063), distance],
           fov: 45,
-          near: stellar || blackHole ? 0.05 : Math.min(0.05, object.extentLightYears * 0.015),
+          near: compactProfile || stellar || blackHole ? 0.05 : Math.min(0.05, object.extentLightYears * 0.015),
           far: Math.max(170, object.extentLightYears * 32),
         }}
         // 관측 성운은 화면 전체를 픽셀마다 44~64스텝 raymarch 하므로 레티나에서도 1배로 그린다(부드러운 가스라 차이가 거의 없다).
         dpr={object.observationImage ? 1 : [1, 1.5]}
         aria-label={t('canvas.namedObjectModel', [catalogText(object.name)])}
       >
-        {blackHole ? (
+        {compactProfile ? (
+          <CompactEventModel object={object} profile={compactProfile} time={props.accretionPlaybackTime} seek={props.compactSeek} onLeave={props.onLeave} />
+        ) : blackHole ? (
           <AccretionModel
             object={{ color: object.color, visibleJet: true, accretionDisk: object.accretionDisk }}
             onExit={props.onLeave}

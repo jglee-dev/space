@@ -15,6 +15,40 @@ export const observableUniverse: ObservableUniverse = {
 
 export const distantObjects: readonly DistantObject[] = [
   {
+    id: 'abell-370', name: 'Abell 370', kind: 'galaxy-cluster', clusterModel: 'abell-370',
+    aliases: ['A370', '아벨 370'], observationStatus: 'observed',
+    redshift: 0.375, rightAscension: 39.97134, declination: -1.58226, color: '#ddc1a5',
+    summary: message('catalog.batch.a370'),
+    sources: [
+      { label: 'NASA, ESA & J. Lotz · Hubble Frontier Fields', href: 'https://science.nasa.gov/image-detail/a-lot-of-galaxies-need-guarding-in-this-nasa-hubble-view-2/' },
+      { label: 'Richard et al. · MUSE Lensing Clusters data release', href: 'https://cral-perso.univ-lyon1.fr/labo/perso/johan.richard/MUSE_data_release/' },
+    ],
+  },
+  {
+    id: 'arp-107', name: 'Arp 107', kind: 'galaxy-merger', mergerModel: 'tidal-bridge',
+    aliases: ['Arp107'], observationStatus: 'observed', redshift: 0.033,
+    rightAscension: 163.07004, declination: 30.06419, color: '#d7a6a5',
+    observationImage: '/textures/galaxies/arp-107/webb.jpg', summary: message('catalog.batch.arp107'),
+    sources: [{ label: 'NASA, ESA, CSA & STScI · Webb Arp 107', href: 'https://esawebb.org/images/weic2423a/' }],
+  },
+  {
+    id: 'arp-220', name: 'Arp 220', kind: 'galaxy-merger', mergerModel: 'dusty-pair',
+    aliases: ['Arp220', 'IC 4553', 'UGC 9913'], observationStatus: 'observed', redshift: 0.0181,
+    rightAscension: 233.738, declination: 23.503, color: '#e3a0a7',
+    observationImage: '/textures/galaxies/arp-220/webb.jpg', summary: message('catalog.batch.arp220'),
+    sources: [{ label: 'NASA, ESA, CSA & STScI · Webb Arp 220', href: 'https://esawebb.org/images/arp220a/' }],
+  },
+  {
+    id: 'abell-s1063', name: 'Abell S1063', kind: 'galaxy-cluster', clusterModel: 'abell-s1063',
+    aliases: ['Abell 1063', 'AS1063', 'RXC J2248.7−4431', 'RXJ2248', '아벨 S1063'],
+    observationStatus: 'observed', redshift: 0.348, rightAscension: 342.18321, declination: -44.530878,
+    color: '#e4c39f', summary: message('catalog.filaments.s1063.summary'),
+    sources: [
+      { label: 'ESA/Webb · Abell S1063', href: 'https://esawebb.org/images/weic2610c/' },
+      { label: 'Bergamini et al. · RXC J2248 strong-lensing catalogs', href: 'https://www.fe.infn.it/astro/lensing/RXJ2248_Bergamini19/' },
+    ],
+  },
+  {
     id: 'macs-j0416', kind: 'galaxy-cluster', clusterModel: 'macs-j0416', name: 'MACS J0416.1−2403',
     aliases: ['MACS0416', 'MACS J0416', 'MACS J0416.1-2403', 'Christmas Tree Galaxy Cluster'],
     observationStatus: 'observed', redshift: 0.396, rightAscension: 64.038, declination: -24.067,

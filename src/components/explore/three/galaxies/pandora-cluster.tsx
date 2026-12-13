@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AdditiveBlending, BackSide, DoubleSide, MathUtils } from 'three';
 import type { Galaxy } from '@/constants/space';
-import { macsImages, macsMembers, pandoraArcs, pandoraMembers } from '@/constants/space';
+import { a370Images, a370Members, macsImages, macsMembers, pandoraArcs, pandoraMembers, s1063Images, s1063Members } from '@/constants/space';
 import { GalacticLabelLayer, GalacticMarker } from '../maps/galactic-marker';
 import { GalaxyPreview } from './galaxy-preview';
 
@@ -44,19 +44,36 @@ const arcs = pandoraArcs.map(([id, ra, dec, major, minor, theta]) => ({
 const macsPosition = (ra: number, dec: number, depth: number): [number, number, number] => [
   (64.038 - ra) * 180, (dec + 24.067) * 197, depth,
 ];
-const macsGalaxies = macsMembers.map(([id, ra, dec, magnitude]) => {
-  const brightness = 1 - MathUtils.smoothstep(magnitude, 17, 24);
-  const galaxy: Galaxy = {
-    id: String(id), name: `MACS0416 ${id}`, summary: '', distanceKpc: 0, sources: [],
-    modelRadiusKpc: MathUtils.lerp(0.12, 0.46, brightness ** 1.35),
-    morphology: 'compact-elliptical', color: ['#f1cb9f', '#ecd6b9', '#d1c7dc'][id % 3],
-  };
-  return {
-    galaxy, position: macsPosition(ra, dec, ((id * 317) % 997 / 997 - 0.5) * 2.8),
-    opacity: MathUtils.lerp(0.61, 1, brightness), rotation: id * 2.39996,
-    axis: MathUtils.lerp(0.55, 0.95, id % 11 / 10),
-  };
-});
+const s1063Position = (ra: number, dec: number, depth: number): [number, number, number] => [
+  (342.18321 - ra) * 147, (dec + 44.530878) * 206, depth,
+];
+const a370Position = (ra: number, dec: number, depth: number): [number, number, number] => [
+  (39.97134 - ra) * 158, (dec + 1.58226) * 158, depth,
+];
+
+function catalogGalaxies(
+  catalog: readonly (readonly [number, number, number, number])[],
+  positionFor: typeof macsPosition,
+  prefix: string,
+) {
+  return catalog.map(([id, ra, dec, magnitude]) => {
+    const brightness = 1 - MathUtils.smoothstep(magnitude, 17, 24);
+    const galaxy: Galaxy = {
+      id: String(id), name: `${prefix} ${id}`, summary: '', distanceKpc: 0, sources: [],
+      modelRadiusKpc: MathUtils.lerp(0.12, 0.46, brightness ** 1.35),
+      morphology: 'compact-elliptical', color: ['#f1cb9f', '#ecd6b9', '#d1c7dc'][id % 3],
+    };
+    return {
+      galaxy, position: positionFor(ra, dec, ((id * 317) % 997 / 997 - 0.5) * 2.8),
+      opacity: MathUtils.lerp(0.61, 1, brightness), rotation: id * 2.39996,
+      axis: MathUtils.lerp(0.55, 0.95, id % 11 / 10),
+    };
+  });
+}
+
+const macsGalaxies = catalogGalaxies(macsMembers, macsPosition, 'MACS0416');
+const s1063Galaxies = catalogGalaxies(s1063Members, s1063Position, 'AS1063');
+const a370Galaxies = catalogGalaxies(a370Members, a370Position, 'A370');
 // Draw a sample of the cataloged image centers; the arc sizes and curvature are illustrative.
 const macsArcs = macsImages.filter((_, index) => index % 3 !== 2).map(([id, ra, dec, redshift], index) => {
   const position = macsPosition(ra, dec, -1.45 - (index % 7) * 0.12);
@@ -66,6 +83,31 @@ const macsArcs = macsImages.filter((_, index) => index % 3 !== 2).map(([id, ra, 
     length: 0.16 + (index % 9) * 0.023, width: 0.056 + redshift * 0.003,
   };
 });
+
+const s1063Arcs = s1063Images.map(([id, ra, dec, redshift], index) => {
+  const position = s1063Position(ra, dec, -1.4 - (index % 6) * 0.14);
+  return {
+    id, position, rotation: Math.atan2(position[1], position[0]) + Math.PI / 2,
+    length: 0.18 + (index % 7) * 0.032, width: 0.065 + redshift * 0.003,
+  };
+});
+
+const a370Arcs = a370Images.map(([id, ra, dec, z], index) => {
+  const position = a370Position(ra, dec, -1.4 - (index % 6) * 0.14);
+  return {
+    id: String(id), position, rotation: Math.atan2(position[1], position[0]) + Math.PI / 2,
+    length: 0.13 + (index % 8) * 0.026, width: 0.058 + z * 0.004,
+  };
+});
+// The long Dragon arc spans the clustered images in system 2 of the public lens model.
+a370Arcs.push({ id: 'dragon', position: a370Position(39.9705, -1.5848, -1.44), rotation: -0.12, length: 1.04, width: 0.15 });
+
+const surveyProfiles = {
+  pandora: { galaxies: members, lensedImages: arcs },
+  'macs-j0416': { galaxies: macsGalaxies, lensedImages: macsArcs },
+  'abell-s1063': { galaxies: s1063Galaxies, lensedImages: s1063Arcs },
+  'abell-370': { galaxies: a370Galaxies, lensedImages: a370Arcs },
+};
 
 const arcVertex = /* glsl */ `
   varying vec2 point;
@@ -113,11 +155,9 @@ const haloFragment = /* glsl */ `
   }
 `;
 
-export function SurveyCluster({ profile }: { profile: 'pandora' | 'macs-j0416' }) {
+export function SurveyCluster({ profile }: { profile: keyof typeof surveyProfiles }) {
   const [selected, setSelected] = useState<string>();
-  const macs = profile === 'macs-j0416';
-  const galaxies = macs ? macsGalaxies : members;
-  const lensedImages = macs ? macsArcs : arcs;
+  const { galaxies, lensedImages } = surveyProfiles[profile];
   return (
     <GalacticLabelLayer>
       <mesh position={[0.05, -0.1, -0.15]} scale={[6.1, 5.5, 2.8]} raycast={() => {}}>
