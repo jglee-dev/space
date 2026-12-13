@@ -8,7 +8,7 @@
 | --- | --- |
 | `src/constants/space/star-systems`, `galaxies` | 항성계와 은하의 카탈로그 |
 | `src/constants/space/featured-objects` | 성단, 항성, 콤팩트 천체, 성운 카탈로그 |
-| `src/components/explore/three` | 블랙홀, 은하, 성운, 항성·성단, 행성계 렌더러와 지도·공용 코드 |
+| `src/components/three` | 블랙홀, 은하, 성운, 항성·성단, 행성계 렌더러와 지도·공용 코드 |
 | `public/textures` | 은하, 성운, 블랙홀, 퀘이사, 항성계의 텍스처 |
 | `public/models` | 관측 기반 3D 형상 파일 |
 
@@ -24,4 +24,4 @@
 
 ## 탐색 회귀 테스트
 
-프로덕션 빌드를 만든 뒤 `pnpm exec playwright install chromium`과 `pnpm test:e2e`를 실행합니다. 설치된 Google Chrome을 쓰려면 `PLAYWRIGHT_CHANNEL=chrome pnpm test:e2e`로 실행합니다. 테스트용 서버는 로컬 포트 3328에서 시작합니다.
+프로덕션 빌드를 만든 뒤 `pnpm exec playwright install chromium`과 `pnpm test:e2e`를 실행합니다. 설치된 Google Chrome을 쓰려면 `PLAYWRIGHT_CHANNEL=chrome pnpm test:e2e`로 실행합니다. 테스트용 서버는 로컬 포트 3328에서 시작합니다. CI는 빌드 뒤 `@smoke` 태그 테스트만 실행합니다. 장면 종류마다 하나 이상과 라우팅(로케일 리다이렉트·404)을 확인합니다(`pnpm exec playwright test --grep @smoke`).

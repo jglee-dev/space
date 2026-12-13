@@ -1,6 +1,9 @@
 import type { CatalogText } from '@/i18n/messages';
 
-export type BodyKind = 'star' | 'planet' | 'dwarf-planet' | 'small-body' | 'moon';
+export type BodyKind = 'star' | 'planet' | 'dwarf-planet' | 'small-body' | 'moon' | 'spacecraft';
+export type ObservationFeature = 'filaments' | 'gas' | 'mass' | 'wind-rings' | 'polar-jets' | 'collision-ring';
+export type ObservationAnnotation = { feature: ObservationFeature; position: readonly [number, number] };
+
 export type ClusterLayer = 'galaxies' | 'gas' | 'mass';
 
 export type BodySilhouette = 'irregular' | 'lobed' | 'rounded-box';
@@ -30,6 +33,7 @@ export type Source = { label: CatalogText; href: string };
 
 export type Body = {
   id: string;
+  aliases?: readonly string[];
   name: CatalogText;
   kind: BodyKind;
   /** null 은 계의 질량중심 기준. 그 외에는 궤도의 부모 천체 id. */
@@ -51,12 +55,20 @@ export type Body = {
   colors: readonly [string, string, string];
   appearance?: Appearance;
   orbit?: OrbitElements;
+  /** 궤도 대신 실제 비행 경로(탐사선): 시각순 표본 사이를 직선 보간하고 마지막 표본 뒤로는 마지막 구간 속도로 외삽한다. */
+  trajectory?: { samples: readonly TrajectorySample[] };
   rings?: readonly Ring[];
   ringMap?: { file: string; inner: number; outer: number };
   shapeModel?: string;
+  cometActivity?: { fadeStartAu: number; fadeEndAu: number };
+  observation?: SystemObservation;
+  /** Display exposure multiplier for embedded materials in an observed GLB. */
+  shapeModelExposure?: number;
+  /** shapeModel 좌표의 axis 를 늘 target(같은 계에서 먼저 나오는 천체 id)으로 향하게 한다 — 예: 망원경 차양막은 태양, 탐사선 고이득 안테나는 지구. 있으면 자전 대신 이 방향을 따른다. */
+  shapeModelPointing?: { axis: readonly [number, number, number]; target: string };
   /** hidden 은 대기에 가려진 지도라 초점일 때 버튼으로만 켠다. */
   surfaceMap?: { file: string; longitudeOffset?: number; fillMissing?: boolean; hidden?: boolean };
-  surfaceFeatures?: 'jupiter' | 'saturn' | 'mars' | 'neptune' | 'io' | 'europa';
+  surfaceFeatures?: 'saturn' | 'mars' | 'neptune' | 'io' | 'europa';
   polarCaps?: boolean;
   /** 초점 시 연출. red-spot 은 대적점 쪽으로 카메라를 돌리고, ice-plumes 는 얼음 분출을 그린다. */
   surfaceEffect?: 'red-spot' | 'ice-plumes';
@@ -98,8 +110,24 @@ export type OortCloud = {
   source: Source;
 };
 
+/** 날짜로 건너뛸 수 있는 천문 현상. bodyId 는 같은 계의 천체(초점을 옮길 대상). */
+export type SkyEvent = {
+  kind: 'solar-eclipse' | 'lunar-eclipse' | 'opposition';
+  subtype?: 'total' | 'annular' | 'partial' | 'penumbral';
+  /** ISO 8601 UTC. */
+  instant: string;
+  bodyId: string;
+  source: Source;
+};
+
+/** [J2000 이후 날수, 일심 황도(J2000) x, y, z(AU)]. */
+export type TrajectorySample = readonly [number, number, number, number];
+
+type SystemObservation = { file: string; width: number; height: number; alt: CatalogText; caption: CatalogText; source: Source };
+
 export type StarSystem = {
   id: string;
+  aliases?: readonly string[];
   /** 모항성계: 천체 이름표와 크기 비교를 켠다. */
   home?: boolean;
   galaxyId?: string;
@@ -113,11 +141,15 @@ export type StarSystem = {
   /** 먼 궤도까지 보는 추가 시점(예: 프록시마 궤도). */
   wideOverview?: { distance: number; label: CatalogText };
   summary?: CatalogText;
+  protoplanetaryDisk?: { color: string; bands: readonly { radiusAu: number; widthAu: number; opacity: number }[] };
+  observation?: SystemObservation;
   neighborhood?: { distanceLightYears: number; rightAscension: number; declination: number; source: Source };
   galacticPath?: { radialAmplitudeKpc: number; minRadiusKpc?: number; periodYears: number; color: string; source: Source };
   /** 바깥 구역(예: 해왕성 너머·카이퍼대). 소속 천체는 region: 'outer'. */
   outerRegion?: { name: CatalogText; beltName: CatalogText; overviewDistance: number; beltAu: readonly [number, number]; source: Source };
   oortCloud?: OortCloud;
+  /** 시각 순으로 정렬. */
+  events?: readonly SkyEvent[];
   /** 부모가 자식보다 먼저 오도록 정렬. */
   bodies: readonly Body[];
   sources: readonly Source[];
@@ -178,7 +210,15 @@ export type HostGalaxy = Galaxy & {
   /** 은하 장면 상세 패널에서 summary 앞에 놓는 문단. */
   notes: readonly CatalogText[];
   demoYearsPerSecond: number;
-  center: { id: string; name: CatalogText; distanceLightYears: number; massSolar: number; shadowDiameterMicroarcseconds: number; observationMaps?: { intensity: string; polarization: string }; sources: readonly Source[] };
+  center: {
+    id: string;
+    name: CatalogText;
+    distanceLightYears: number;
+    massSolar: number;
+    shadowDiameterMicroarcseconds: number;
+    observationMaps?: { intensity: string; polarization: string };
+    sources: readonly Source[];
+  };
 };
 
 export type LocalGroup = {
@@ -222,7 +262,7 @@ export type FeaturedObject = {
     | 'supergiant';
   galaxyId?: string;
   parentObjectId?: string;
-  observationStatus?: ObservationStatus;
+  observationStatus: ObservationStatus;
   radiusSolar?: number;
   radiusUncertaintySolar?: number;
   radiusBasis?: 'estimate' | 'model-assumption';
@@ -233,7 +273,49 @@ export type FeaturedObject = {
   observationImage?: {
     file: string;
     telescope?: 'hubble' | 'chandra' | 'eso';
-    shape: 'crab' | 'ring' | 'pillars' | 'ejecta' | 'nursery' | 'hourglass' | 'bipolar-jet' | 'shocked-shell' | 'southern-ring' | 'dust-spiral' | 'edge-on-disk' | 'homunculus' | 'light-echo' | 'cats-eye' | 'debris-disk' | 'vela-wind' | 'butterfly' | 'horsehead' | 'wolf-rayet-ejecta' | 'tycho-shell' | 'helix' | 'sn-1006-shell' | 'ngc-346-ridges' | 'jewel-bug' | 'wind-bubble' | 'oxygen-remnant' | 'symbiotic-outflow' | 'protostar-bows' | 'veil-filaments' | 'cosmic-cliffs' | 'crescent-shell' | 'dust-rings' | 'stellar-nursery-wall' | 'nova-bubble' | 'collimated-protostar';
+    annotations?: readonly ObservationAnnotation[];
+    shape:
+      | 'crab'
+      | 'ring'
+      | 'pillars'
+      | 'ejecta'
+      | 'nursery'
+      | 'hourglass'
+      | 'bipolar-jet'
+      | 'shocked-shell'
+      | 'southern-ring'
+      | 'tilted-nebula-rings'
+      | 'dust-spiral'
+      | 'episodic-dust-shell'
+      | 'dense-molecular-cloud'
+      | 'edge-on-disk'
+      | 'homunculus'
+      | 'light-echo'
+      | 'cats-eye'
+      | 'debris-disk'
+      | 'vela-wind'
+      | 'crab-pulsar-wind'
+      | 'butterfly'
+      | 'horsehead'
+      | 'wolf-rayet-ejecta'
+      | 'tycho-shell'
+      | 'helix'
+      | 'sn-1006-shell'
+      | 'ngc-346-ridges'
+      | 'star-forming-cavity'
+      | 'stellar-nursery-outflows'
+      | 'embedded-stellar-nursery'
+      | 'jewel-bug'
+      | 'wind-bubble'
+      | 'oxygen-remnant'
+      | 'symbiotic-outflow'
+      | 'protostar-bows'
+      | 'veil-filaments'
+      | 'cosmic-cliffs'
+      | 'crescent-shell'
+      | 'stellar-nursery-wall'
+      | 'nova-bubble'
+      | 'collimated-protostar';
   };
   photosphere?: { dark: string; bright: string; cellScale: number };
   expansionPerYear?: number;
@@ -273,7 +355,7 @@ export type AccretionDisk = {
   width: number;
   contrast: number;
   observationMap?: string;
-  jet?: { map: string; counterjet: number; collimation: number };
+  jet?: { map: string; counterjet: number; collimation: number; observation?: { file: string; source: Source } };
 };
 
 /** 초은하단 지도 위 은하군·은하단(첫 member 가 지도 기준 은하). */
@@ -293,6 +375,8 @@ export type GalaxyAssociation = {
 export type Supercluster = {
   id: string;
   flowModel?: 'laniakea';
+  /** 흐름 모형이 이어 붙는 은하군·은하단 id(galaxyAssociations). norma 는 흐름이 모이는 수렴점. */
+  flowAnchors?: { norma: string; virgo: string; hydra: string; fornax: string };
   name: CatalogText;
   spanMly: number;
   gridRadiusMly: number;
@@ -302,14 +386,29 @@ export type Supercluster = {
   sources: readonly Source[];
 };
 
-export type ObservableUniverse = { name: CatalogText; radiusMillionLightYears: number; sources: readonly Source[] };
+export type ObservableUniverse = {
+  name: CatalogText;
+  radiusMillionLightYears: number;
+  sources: readonly Source[];
+  /** 적색편이 → 거리 계산(utils/cosmology.ts)의 우주론 매개변수 출처. */
+  cosmologySource: Source;
+};
+
+/** 원거리 은하의 관측 영상 기반 3D 볼륨 — shape 가 밀도 모형과 카메라 구도를, note 가 정보 패널 설명을 정한다. */
+export type DistantVolumeModel = {
+  file: string;
+  shape: 'cartwheel' | 'quintet' | 'merger' | 'tidal-pair' | 'bridged-ring-pair' | 'tidal-tail-pair' | 'dusty-pair';
+  note?: CatalogText;
+  annotations?: readonly ObservationAnnotation[];
+};
 
 type DistantObjectFields = {
   id: string;
+  comparisonImage?: { file: string; source: Source; annotations: readonly ObservationAnnotation[] };
   observationScale?: { lightYears: number; spanInModelRadii: number; reference: 'field' | 'ring' };
   aliases?: readonly string[];
   name: CatalogText;
-  observationStatus?: ObservationStatus;
+  observationStatus: ObservationStatus;
   redshift: number;
   rightAscension: number;
   declination: number;
@@ -318,11 +417,12 @@ type DistantObjectFields = {
   sources: readonly Source[];
 };
 
-export type DistantObject = DistantObjectFields & (
-  | { kind: 'quasar'; visibleJet: boolean; blackHoleMassSolar?: number; accretionDisk: AccretionDisk }
-  | { kind: 'early-galaxy'; ultravioletHalfLightRadiusParsecs: number }
-  | { kind: 'ring-galaxy'; observationImage: string }
-  | { kind: 'galaxy-group'; observationImage: string }
-  | { kind: 'galaxy-cluster'; clusterModel: 'pandora' | 'bullet' | 'macs-j0416' | 'abell-s1063' | 'abell-370' }
-  | { kind: 'galaxy-merger'; observationImage: string; mergerModel?: 'tidal-bridge' | 'dusty-pair' }
-);
+export type DistantObject = DistantObjectFields &
+  (
+    | { kind: 'quasar'; visibleJet: boolean; blackHoleMassSolar?: number; accretionDisk: AccretionDisk }
+    | { kind: 'early-galaxy'; ultravioletHalfLightRadiusParsecs: number }
+    | { kind: 'ring-galaxy'; observationModel: DistantVolumeModel }
+    | { kind: 'galaxy-group'; observationModel: DistantVolumeModel }
+    | { kind: 'galaxy-cluster'; clusterModel: 'pandora' | 'bullet' | 'macs-j0416' | 'abell-s1063' | 'abell-370' }
+    | { kind: 'galaxy-merger'; observationModel: DistantVolumeModel }
+  );
