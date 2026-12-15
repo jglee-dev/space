@@ -1,7 +1,7 @@
 import type { CatalogText } from '@/i18n/messages';
 
 export type BodyKind = 'star' | 'planet' | 'dwarf-planet' | 'small-body' | 'moon' | 'spacecraft';
-export type ObservationFeature = 'filaments' | 'gas' | 'mass' | 'wind-rings' | 'polar-jets' | 'collision-ring';
+export type ObservationFeature = 'filaments' | 'gas' | 'mass' | 'wind-rings' | 'polar-jets' | 'collision-ring' | 'upper-dust-ring' | 'lower-dust-ring' | 'upper-tidal-tail' | 'lower-tidal-tail';
 export type ObservationAnnotation = { feature: ObservationFeature; position: readonly [number, number] };
 
 export type ClusterLayer = 'galaxies' | 'gas' | 'mass';
@@ -123,7 +123,15 @@ export type SkyEvent = {
 /** [J2000 이후 날수, 일심 황도(J2000) x, y, z(AU)]. */
 export type TrajectorySample = readonly [number, number, number, number];
 
-type SystemObservation = { file: string; width: number; height: number; alt: CatalogText; caption: CatalogText; source: Source };
+export type SystemObservation = {
+  file: string;
+  width: number;
+  height: number;
+  alt: CatalogText;
+  caption: CatalogText;
+  source: Source;
+  spectrum?: { instrument: CatalogText; bands: readonly { label: CatalogText; wavelengthMicrons: number; position: readonly [number, number] }[] };
+};
 
 export type StarSystem = {
   id: string;

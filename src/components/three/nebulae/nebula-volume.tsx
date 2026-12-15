@@ -244,6 +244,7 @@ function fragment(shape: NebulaVolumeShape, preview: boolean) {
   uniform bool selectedWindRings;
   uniform bool selectedPolarJets;
   uniform bool selectedCollisionRing;
+  uniform int selectedStructure;
   uniform vec2 annotationUv;
   uniform mat4 projectionMatrix;
 
@@ -361,6 +362,10 @@ export function NebulaVolume({
       selectedWindRings: { value: annotation?.feature === 'wind-rings' },
       selectedPolarJets: { value: annotation?.feature === 'polar-jets' },
       selectedCollisionRing: { value: annotation?.feature === 'collision-ring' },
+      selectedStructure: {
+        value:
+          annotation?.feature === 'upper-dust-ring' || annotation?.feature === 'upper-tidal-tail' ? 1 : annotation?.feature === 'lower-dust-ring' || annotation?.feature === 'lower-tidal-tail' ? 2 : 0,
+      },
       annotationUv: { value: new Vector2(annotation?.position[0] ?? 0, 1 - (annotation?.position[1] ?? 0)) },
     }),
     [texture, initialPhase, annotation],

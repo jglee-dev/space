@@ -476,7 +476,14 @@ export const ngc1514: FeaturedObject = {
   declination: 30.775958,
   extentLightYears: 1.87,
   color: '#aabdec',
-  observationImage: { file: '/textures/nebulae/planetary/ngc-1514/webb.webp', shape: 'tilted-nebula-rings' },
+  observationImage: {
+    file: '/textures/nebulae/planetary/ngc-1514/webb.webp',
+    shape: 'tilted-nebula-rings',
+    annotations: [
+      { feature: 'upper-dust-ring', position: [0.51, 0.17] },
+      { feature: 'lower-dust-ring', position: [0.48, 0.81] },
+    ],
+  },
   sources: [{ label: 'NASA, ESA, CSA, STScI, M. Ressler & D. Jones · Webb MIRI', href: 'https://esawebb.org/images/weic2508a/' }],
 };
 

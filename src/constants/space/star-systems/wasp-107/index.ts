@@ -38,6 +38,16 @@ export const wasp107: StarSystem = {
         alt: message('catalog.wasp-107.b.alt'),
         caption: message('catalog.wasp-107.b.caption'),
         source: spectrum,
+        spectrum: {
+          instrument: 'JWST NIRSpec',
+          bands: [
+            { label: message('spectrum.waterAndCarbonDioxide'), wavelengthMicrons: 2.75, position: [0.106, 0.4] },
+            { label: message('spectrum.methane'), wavelengthMicrons: 3.3, position: [0.289, 0.54] },
+            { label: message('spectrum.sulfurDioxide'), wavelengthMicrons: 4, position: [0.518, 0.49] },
+            { label: message('spectrum.carbonDioxide'), wavelengthMicrons: 4.3, position: [0.615, 0.38] },
+            { label: message('spectrum.carbonMonoxide'), wavelengthMicrons: 4.75, position: [0.763, 0.51] },
+          ],
+        },
       },
       sources: [archive, orbitStudy],
     },

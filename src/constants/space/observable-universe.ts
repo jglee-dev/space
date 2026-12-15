@@ -171,7 +171,15 @@ export const distantObjects: readonly DistantObject[] = [
     rightAscension: 180.47604,
     declination: -18.898061,
     color: '#e5b9c5',
-    observationModel: { file: '/textures/galaxies/antennae-galaxies/wide.webp', shape: 'tidal-tail-pair', note: message('catalog.antennae.model') },
+    observationModel: {
+      file: '/textures/galaxies/antennae-galaxies/wide.webp',
+      shape: 'tidal-tail-pair',
+      annotations: [
+        { feature: 'upper-tidal-tail', position: [0.425, 0.29] },
+        { feature: 'lower-tidal-tail', position: [0.608, 0.746] },
+      ],
+      note: message('catalog.antennae.model'),
+    },
     summary: message('catalog.antennae.summary'),
     sources: [
       { label: 'Robert Gendler · Tidal tails / ESA Hubble', href: 'https://esahubble.org/images/heic0812c/' },

@@ -95,6 +95,18 @@ function checkRelationships() {
       if (body.observation) {
         const { file, width, height } = body.observation;
         requireValue(/^\/textures\/.*\.webp$/.test(file) && Number.isInteger(width) && width > 0 && Number.isInteger(height) && height > 0, `${location}: invalid observation image`);
+        const spectrum = body.observation.spectrum;
+        if (spectrum)
+          requireValue(
+            spectrum.bands.length > 0 &&
+              spectrum.bands.every(
+                ({ wavelengthMicrons, position }, index, bands) =>
+                  Number.isFinite(wavelengthMicrons) &&
+                  wavelengthMicrons > (bands[index - 1]?.wavelengthMicrons ?? 0) &&
+                  position.every((coordinate) => Number.isFinite(coordinate) && coordinate >= 0 && coordinate <= 1),
+              ),
+            `${location}: invalid spectrum bands`,
+          );
       }
       if (body.cometActivity) {
         const { fadeStartAu, fadeEndAu } = body.cometActivity;
@@ -126,7 +138,12 @@ function checkRelationships() {
       const { annotations, shape } = object.observationImage;
       checkObservationAnnotations(object.id, annotations);
       requireValue(
-        annotations.every(({ feature }) => (shape === 'crab' && feature === 'filaments') || (shape === 'crab-pulsar-wind' && (feature === 'wind-rings' || feature === 'polar-jets'))),
+        annotations.every(
+          ({ feature }) =>
+            (shape === 'crab' && feature === 'filaments') ||
+            (shape === 'crab-pulsar-wind' && (feature === 'wind-rings' || feature === 'polar-jets')) ||
+            (shape === 'tilted-nebula-rings' && (feature === 'upper-dust-ring' || feature === 'lower-dust-ring')),
+        ),
         `${object.id}: unsupported volume annotation`,
       );
     }
@@ -137,7 +154,12 @@ function checkRelationships() {
     if ('observationModel' in object && object.observationModel.annotations) {
       const { annotations, shape } = object.observationModel;
       checkObservationAnnotations(object.id, annotations);
-      requireValue(shape === 'cartwheel' && annotations.every(({ feature }) => feature === 'collision-ring'), `${object.id}: unsupported distant volume annotation`);
+      requireValue(
+        annotations.every(
+          ({ feature }) => (shape === 'cartwheel' && feature === 'collision-ring') || (shape === 'tidal-tail-pair' && (feature === 'upper-tidal-tail' || feature === 'lower-tidal-tail')),
+        ),
+        `${object.id}: unsupported distant volume annotation`,
+      );
     }
     if (!object.comparisonImage) continue;
     const { annotations } = object.comparisonImage;

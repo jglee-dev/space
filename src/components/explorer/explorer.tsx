@@ -184,6 +184,7 @@ export function Explorer() {
   const eventClock = useMemo(
     () => ({
       readMs: () => clockAnchor + readDays() * MS_PER_DAY,
+      onJumpDate: jumpToDate,
       // 주소를 먼저 바꾸고(검색 파라미터를 새로 쓴다) 그 위에 날짜를 얹는다.
       onJump: (ms: number, bodyId: string) => {
         navigateTo(bodyId);

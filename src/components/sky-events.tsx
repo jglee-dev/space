@@ -8,7 +8,7 @@ const SHOWN = 5;
 const kindKey = { 'solar-eclipse': 'events.solarEclipse', 'lunar-eclipse': 'events.lunarEclipse', opposition: 'events.opposition' } as const satisfies Record<SkyEvent['kind'], string>;
 const subtypeKey = { total: 'events.total', annular: 'events.annular', partial: 'events.partial', penumbral: 'events.penumbral' } as const satisfies Record<NonNullable<SkyEvent['subtype']>, string>;
 
-export type SkyEventClock = { readMs: () => number; onJump: (ms: number, bodyId: string) => void };
+export type SkyEventClock = { readMs: () => number; onJumpDate: (ms: number) => void; onJump: (ms: number, bodyId: string) => void };
 
 /** 시뮬레이션 시각 이후의 천문 현상 — 누르면 그 순간으로 건너뛰고 해당 천체를 비춘다. */
 export function SkyEvents({ system, clock }: { system: StarSystem; clock: SkyEventClock }) {

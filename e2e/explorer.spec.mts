@@ -2004,3 +2004,45 @@ test('노르마 은하단에서 확대에 따라 시야 안의 관측 표본이 
   await page.getByText('분광 관측 표본 (128)', { exact: true }).click();
   await expect(details(page).getByRole('button', { name: 'WKK 5916', exact: true })).toBeVisible();
 });
+
+test('67P 궤도 시점과 WASP-107 b 스펙트럼을 탐색한다', async ({ page }) => {
+  await page.goto(`${milkyWay}?system=solar&target=comet-67p&date=2025-01-01T00%3A00%3A00.000Z`);
+  const points = details(page).getByRole('region', { name: '혜성 궤도 시점' });
+  await points.getByRole('button', { name: /근일점으로 이동.*1.24 AU/ }).click();
+  await expect(page).toHaveURL(/date=2022-/);
+  await expect(points.getByRole('status')).toContainText('UTC');
+  await points.getByRole('button', { name: /원일점으로 이동.*5.68 AU/ }).click();
+  await expect(page).toHaveURL(/date=2025-/);
+  await page.goto(`${milkyWay}?system=wasp-107&target=wasp-107-b`);
+  await details(page).getByRole('button', { name: '4.3 μm' }).click();
+  await expect(details(page).getByRole('status')).toContainText('이산화탄소 CO₂ · 약 4.3 μm · JWST NIRSpec');
+  await details(page).getByRole('button', { name: '메테인 CH₄', exact: true }).click();
+  await expect(details(page).getByRole('status')).toContainText('약 3.3 μm');
+});
+
+test('NGC 1514의 고리와 안테나 은하의 꼬리를 선택해 강조한다', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const frame = () => page.screenshot({ clip: { x: 445, y: 195, width: 390, height: 410 } });
+  for (const { path, names } of [
+    { path: `${milkyWay}?view=object&target=ngc-1514`, names: ['위쪽 먼지 고리', '아래쪽 먼지 고리'] },
+    { path: '/ko/universe?target=antennae-galaxies', names: ['위쪽 조석 꼬리', '아래쪽 조석 꼬리'] },
+  ]) {
+    await page.goto(path);
+    await expect(page.locator('main canvas')).toBeVisible();
+    await details(page).getByText('관측 사진과 3D 모형 비교', { exact: true }).click();
+    const [first, second] = names.map((name) => details(page).getByRole('button', { name, exact: true }));
+    await details(page)
+      .getByRole('img')
+      .evaluate((image: HTMLImageElement) => image.decode());
+    const before = await frame();
+    await first.click();
+    await expect(first).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(async () => meanPixelDifference(page, before, await frame())).toBeGreaterThan(0.1);
+    await second.click();
+    await expect(second).toHaveAttribute('aria-pressed', 'true');
+    await expect(first).toHaveAttribute('aria-pressed', 'false');
+    await second.click();
+    await expect(second).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(async () => meanPixelDifference(page, before, await frame())).toBeLessThan(0.05);
+  }
+});

@@ -135,7 +135,8 @@ export function DetailsPanel({
         onPolarizationChange={layers.onPolarizationChange}
       />
     );
-  if (body && !oortView && (galaxyView || target !== null)) return <BodyDetails key={`${body.id}:${recenter}`} system={system} body={body} onSelect={onNavigate} onClose={onClose} />;
+  if (body && !oortView && (galaxyView || target !== null))
+    return <BodyDetails key={`${body.id}:${recenter}`} system={system} body={body} onSelect={onNavigate} onClose={onClose} eventClock={eventClock} />;
   if (galaxyView) return <GalaxyDetails systems={galaxySystems} />;
   if (oortView && cloud) return <OortCloudDetails cloud={cloud} />;
   if ((scale === 'outer' || scale === 'distant') && outerRegion)

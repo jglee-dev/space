@@ -102,12 +102,17 @@ export const tidalTailPairDensity = /* glsl */ `
     float bulges = exp(-dot(a, a)) + exp(-dot(b, b));
     float nuclei = exp(-dot(a, a) * 7.1) + exp(-dot(b, b) * 7.8);
     float knots = bulges * smoothstep(0.43, 0.8, grains) * 5.0;
-    float tails = (stream(p, 1.0) + stream(p, -1.0)) * (0.24 + 2.1 * noise(p * 26.0));
+    float debris = 0.24 + 2.1 * noise(p * 26.0);
+    float upper = stream(p, 1.0) * debris;
+    float lower = stream(p, -1.0) * debris;
+    float tails = upper + lower;
+    float highlight = selectedStructure == 1 ? upper : selectedStructure == 2 ? lower : 0.0;
     float gas = 3.1 * bulges + 6.5 * nuclei + knots + tails;
     vec3 base = (bulges * vec3(1.9, 1.49, 2.6) + nuclei * vec3(6.5, 4.2, 3.2) + knots * vec3(1.0, 0.28, 0.51) + tails * vec3(0.31, 0.49, 0.85)) / max(gas, 0.001);
     vec2 uv = vec2(0.50, 0.53) + observedPlane(p, p.z) * vec2(0.34, 0.45);
     vec3 image = observeVolume(p, uv, 1.6, base);
     float trim = 1.0 - smoothstep(0.80, 0.995, length(p));
-    return vec4(mix(base, image * 1.5, mapped ? 0.38 : 0.0), gas * trim);
+    vec3 color = mix(mix(base, image * 1.5, mapped ? 0.38 : 0.0), vec3(0.47, 0.80, 1.0), 0.76 * smoothstep(0.01, 0.8, highlight));
+    return vec4(color, (gas + highlight * 2.8) * trim);
   }
 `;

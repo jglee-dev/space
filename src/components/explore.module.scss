@@ -1161,3 +1161,15 @@
   padding-inline-start: 1.6em;
   color: #e0d8e4;
 }
+
+.observationChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-block: 0.4rem;
+}
+
+.observationChoices button[aria-pressed='true'] {
+  color: #9addff;
+  border-color: currentColor;
+}

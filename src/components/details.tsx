@@ -1,3 +1,4 @@
+import { BodyObservation, CometApsides } from './body-observation';
 import Image from 'next/image';
 import type { CatalogText, MessageKey } from '@/i18n/messages';
 import { useLanguage } from '@/i18n/language';
@@ -151,7 +152,7 @@ function DetailPanel({ name, onClose, children }: { name: CatalogText; onClose: 
   );
 }
 
-export function BodyDetails({ system, body, onSelect, onClose }: { system: StarSystem; body: Body; onSelect: (target: Target) => void; onClose: () => void }) {
+export function BodyDetails({ system, body, onSelect, onClose, eventClock }: { system: StarSystem; body: Body; onSelect: (target: Target) => void; onClose: () => void; eventClock: SkyEventClock }) {
   const { t, catalogText, number, measurement } = useLanguage();
   const parent = system.bodies.find((other) => other.id === body.parent);
   const starlight = body.kind === 'star' ? null : starlightSeconds(system, body);
@@ -254,14 +255,8 @@ export function BodyDetails({ system, body, onSelect, onClose }: { system: StarS
         </p>
       )}
       {body.note && <p>{catalogText(body.note)}</p>}
-      {body.observation && (
-        <figure className={styles.systemObservation}>
-          <a href={body.observation.source.href}>
-            <Image unoptimized src={body.observation.file} alt={catalogText(body.observation.alt)} width={body.observation.width} height={body.observation.height} />
-          </a>
-          <figcaption>{catalogText(body.observation.caption)}</figcaption>
-        </figure>
-      )}
+      {body.cometActivity && body.orbit && <CometApsides orbit={body.orbit} clock={eventClock} />}
+      {body.observation && <BodyObservation observation={body.observation} />}
       <SizeComparison systemId={system.id} body={body} />
       <ModelNotes>{t('details.systemModelScale')}</ModelNotes>
       <DetailSources sources={[...body.sources, ...(systemDistance ? [systemDistance.source] : []), ...(body.observation ? [body.observation.source] : [])]} />
@@ -519,6 +514,10 @@ const observationFeatureColors: Record<ObservationFeature, string> = {
   'wind-rings': '#dda3ff',
   'polar-jets': '#a9dfff',
   'collision-ring': '#ffae84',
+  'upper-dust-ring': '#ffd2a0',
+  'lower-dust-ring': '#a9dcff',
+  'upper-tidal-tail': '#a9dcff',
+  'lower-tidal-tail': '#ffd2a0',
 };
 
 function ObservationComparison({

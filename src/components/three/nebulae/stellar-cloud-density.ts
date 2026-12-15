@@ -116,11 +116,13 @@ export const tiltedNebulaRingsDensity = /* glsl */ `
     float offset = (radial - 0.53 - 0.055 * (coarse - 0.5)) / 0.095;
     float layers = (abs(height) - 0.31) / 0.097;
     float rings = exp(-offset * offset - layers * layers) * (1.4 + 5.1 * fine);
+    float highlight = rings * (selectedStructure == 1 ? step(0.0, height) : selectedStructure == 2 ? step(height, 0.0) : 0.0);
     vec3 q = p * vec3(1.11, 1.00, 1.32);
     float shellR = (length(q) - 0.48 + 0.11 * coarse) / 0.13;
     float shell = exp(-shellR * shellR) * (0.25 + 2.3 * coarse);
     vec3 base = (rings * mix(vec3(0.43, 0.52, 0.9), vec3(1.0, 0.62, 0.31), fine) + shell * vec3(0.82, 0.19, 0.27)) / max(rings + shell, 0.001);
     vec3 image = observeVolume(p, 0.5 + 0.54 * observedPlane(p, p.z), 1.4, base);
-    return vec4(mix(base, image * 1.42, mapped ? 0.60 : 0.0), (rings + shell) * (1.0 - smoothstep(0.78, 0.99, length(p))));
+    vec3 color = mix(mix(base, image * 1.42, mapped ? 0.60 : 0.0), vec3(0.51, 0.83, 1.0), 0.65 * smoothstep(0.02, 1.3, highlight));
+    return vec4(color, (rings + shell + highlight * 1.6) * (1.0 - smoothstep(0.78, 0.99, length(p))));
   }
 `;
